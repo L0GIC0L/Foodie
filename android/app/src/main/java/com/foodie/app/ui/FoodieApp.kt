@@ -32,7 +32,7 @@ fun FoodieApp() {
                 item(
                     selected = destination == current,
                     onClick = { current = destination },
-                    icon = { Icon(destination.icon, contentDescription = destination.label) },
+                    icon = { Icon(destination.icon, contentDescription = null) },
                     label = { Text(destination.label) },
                 )
             }
