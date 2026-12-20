@@ -48,9 +48,7 @@ fun FoodieApp() {
     ) {
         when (current) {
             Destination.Restaurants -> RestaurantsScreen(vm, host)
-            Destination.Backup -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Backup (coming soon)")
-            }
+            Destination.Backup -> BackupScreen(vm, host)
         }
     }
 }

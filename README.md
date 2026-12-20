@@ -12,3 +12,16 @@ One home-screen web app for all your restaurant rewards programs.
 ## Run
 Any static host works (e.g. GitHub Pages). Locally: `python3 -m http.server` then open http://localhost:8000.
 On your phone, use “Add to Home Screen” to install it.
+
+## Android app
+A native Material 3 app for Pixel Fold and other phones (source in `android/`). Your restaurants are listed on one pane
+and the selected restaurant's own website opens inside the app, side by side on the unfolded screen and one at a time
+on the outer screen. Cards stay on the phone; back up and restore them as a JSON file from the Backup tab (compatible
+with the web app's export). "Sign out of all restaurant sites" clears the in-app browser's logins.
+
+Install:
+1. Open `foodie.apk` on the phone.
+2. Allow installs from that source when asked.
+3. Tap "Install anyway" on the Play Protect warning.
+
+Rebuild: `cd android && ./gradlew assembleDebug` (APK at `android/app/build/outputs/apk/debug/app-debug.apk`).
