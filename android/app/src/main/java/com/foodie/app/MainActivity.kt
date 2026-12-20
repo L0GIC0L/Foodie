@@ -11,6 +11,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // uiMode is handled without recreation (so pages survive a dark-mode switch); re-apply the
+        // system bar styles ourselves. Compose reads the new configuration and recomposes the theme.
+        addOnConfigurationChangedListener { enableEdgeToEdge() }
         setContent {
             FoodieTheme { FoodieApp() }
         }

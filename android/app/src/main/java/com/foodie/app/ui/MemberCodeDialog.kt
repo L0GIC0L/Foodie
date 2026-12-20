@@ -44,13 +44,17 @@ fun MemberCodeDialog(name: String, member: String, onDismiss: () -> Unit) {
                         .height(110.dp),
                 ) {
                     val total = modules.sum() + QUIET_ZONE * 2
-                    val unit = kotlin.math.floor(size.width / total).coerceAtLeast(1f)
-                    var x = (size.width - unit * total) / 2f + unit * QUIET_ZONE
+                    // Fractional module width so the code always fits; edges are rounded to whole pixels
+                    // so bars stay crisp.
+                    val unit = size.width / total
+                    var pos = QUIET_ZONE
                     modules.forEachIndexed { i, w ->
-                        if (i % 2 == 0) {
-                            drawRect(Color.Black, Offset(x, 0f), Size(unit * w, size.height))
+                        val left = kotlin.math.round(pos * unit)
+                        val right = kotlin.math.round((pos + w) * unit)
+                        if (i % 2 == 0 && right > left) {
+                            drawRect(Color.Black, Offset(left, 0f), Size(right - left, size.height))
                         }
-                        x += unit * w
+                        pos += w
                     }
                 }
             } else {

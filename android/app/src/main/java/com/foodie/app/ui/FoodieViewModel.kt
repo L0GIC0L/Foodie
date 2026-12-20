@@ -7,7 +7,9 @@ import com.foodie.app.data.Card
 import com.foodie.app.data.CardStore
 import com.foodie.app.data.Preset
 import com.foodie.app.data.decodeBackup
+import com.foodie.app.data.ensureUniqueIds
 import com.foodie.app.data.encodeBackup
+import com.foodie.app.data.randomCardId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +57,7 @@ class FoodieViewModel(
 
     /** Replaces all cards. Throws [IllegalArgumentException] on invalid input. */
     fun importJson(json: String) {
-        val imported = decodeBackup(json)
+        val imported = ensureUniqueIds(decodeBackup(json))
         update { imported }
         if (selectedId.value != null && imported.none { it.id == selectedId.value }) select(null)
     }
@@ -69,8 +71,10 @@ class FoodieViewModel(
     private fun sorted(list: List<Card>) = list.sortedBy { it.name.lowercase() }
 
     private fun newId(): String {
-        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-        return String(CharArray(8) { chars.random() })
+        val taken = _cards.value.map { it.id }.toSet()
+        var id = randomCardId()
+        while (id in taken) id = randomCardId()
+        return id
     }
 
     private companion object {

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Card(
-    val id: String,
+    val id: String = "",
     val name: String,
     val url: String,
     val rewardsUrl: String = "",

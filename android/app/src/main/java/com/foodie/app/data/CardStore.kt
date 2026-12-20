@@ -22,7 +22,7 @@ fun encodeBackup(cards: List<Card>): String =
 /** Throws [IllegalArgumentException] when [json] is not a valid backup with a `cards` list. */
 fun decodeBackup(json: String): List<Card> =
     try {
-        prettyJson.decodeFromString(Backup.serializer(), json).cards
+        ensureUniqueIds(prettyJson.decodeFromString(Backup.serializer(), json).cards)
     } catch (e: SerializationException) {
         throw IllegalArgumentException("Invalid backup: ${e.message}", e)
     }
@@ -34,7 +34,7 @@ class CardStore(context: Context) {
     fun load(): List<Card> {
         val raw = prefs.getString(KEY, null) ?: return emptyList()
         return try {
-            compactJson.decodeFromString(serializer, raw)
+            ensureUniqueIds(compactJson.decodeFromString(serializer, raw))
         } catch (e: SerializationException) {
             emptyList()
         }

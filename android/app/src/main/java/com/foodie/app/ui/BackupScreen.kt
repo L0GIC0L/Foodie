@@ -142,13 +142,15 @@ fun BackupScreen(vm: FoodieViewModel, host: WebViewHost) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
-                    CookieManager.getInstance().removeAllCookies(null)
-                    CookieManager.getInstance().flush()
-                    WebStorage.getInstance().deleteAllData()
-                    // Restaurants isn't composed while this screen is shown, so dropping the pages is safe;
-                    // fresh WebViews are created when it returns.
-                    host.destroyAll()
-                    say("Signed out of all restaurant sites")
+                    CookieManager.getInstance().removeAllCookies {
+                        // Runs on the main thread once the cookies are actually gone.
+                        CookieManager.getInstance().flush()
+                        WebStorage.getInstance().deleteAllData()
+                        // Restaurants isn't composed while this screen is shown, so dropping the pages is safe;
+                        // fresh WebViews are created when it returns.
+                        host.destroyAll()
+                        say("Signed out of all restaurant sites")
+                    }
                 }) { Text("Sign out") }
             },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
