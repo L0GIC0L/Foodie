@@ -40,3 +40,6 @@ android/app/build/
 android/build/
 android/local.properties
 *.apk
+
+# Agent scratch
+.superpowers/
