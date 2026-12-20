@@ -287,8 +287,11 @@ function showCode(id) {
 
 // ---------- Backup ----------
 $("#exportBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ app: "foodie", version: 1, cards }, null, 2)], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `foodie-backup-${new Date().toISOString().slice(0, 10)}.json` });
+  const json = JSON.stringify({ app: "foodie", version: 1, cards }, null, 2);
+  const filename = `foodie-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  if (window.FoodieAndroid) return FoodieAndroid.saveBackup(json, filename); // Android app: system Save dialog
+  const blob = new Blob([json], { type: "application/json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
   a.click(); URL.revokeObjectURL(a.href);
 });
 $("#importBtn").addEventListener("click", () => $("#importFile").click());
