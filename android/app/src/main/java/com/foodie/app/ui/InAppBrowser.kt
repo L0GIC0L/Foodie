@@ -97,13 +97,39 @@ class WebViewHost {
     fun chooseFile(intent: Intent, callback: ValueCallback<Array<Uri>>): Boolean =
         fileChooser?.invoke(intent, callback) ?: false
 
+    private var visibleId: String? = null
+    private var resumed = false
+
     fun stateFor(context: Context, id: String): BrowserState =
-        states.getOrPut(id) { BrowserState(context, this) }
+        states.getOrPut(id) { BrowserState(context, this).also { applyPauseState() } }
+
+    fun setResumed(value: Boolean) {
+        resumed = value
+        applyPauseState()
+    }
+
+    fun setVisible(id: String) {
+        visibleId = id
+        applyPauseState()
+    }
+
+    fun clearVisible(id: String) {
+        if (visibleId == id) visibleId = null
+        applyPauseState()
+    }
+
+    /** Only the shown card's WebView runs, and only while the app is resumed. */
+    private fun applyPauseState() {
+        states.forEach { (id, s) ->
+            if (resumed && id == visibleId) s.webView.onResume() else s.webView.onPause()
+        }
+    }
 
     fun existing(id: String): BrowserState? = states[id]
 
     fun retainOnly(ids: Set<String>) {
         states.keys.filter { it !in ids }.forEach { states.remove(it)?.destroy() }
+        if (visibleId !in ids) visibleId = null
     }
 
     fun destroyAll() {

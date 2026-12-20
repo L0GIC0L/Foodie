@@ -9,6 +9,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,9 @@ fun FoodieApp() {
     var current by rememberSaveable { mutableStateOf(Destination.Restaurants) }
 
     val vm: FoodieViewModel = viewModel()
+    // Lives at the root so pages survive switching destinations.
+    val host = remember { WebViewHost() }
+    DisposableEffect(host) { onDispose { host.destroyAll() } }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -42,7 +47,7 @@ fun FoodieApp() {
         },
     ) {
         when (current) {
-            Destination.Restaurants -> RestaurantsScreen(vm)
+            Destination.Restaurants -> RestaurantsScreen(vm, host)
             Destination.Backup -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Backup (coming soon)")
             }

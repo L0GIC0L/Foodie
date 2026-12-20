@@ -29,8 +29,17 @@ class FoodieViewModel(
     fun addPreset(p: Preset): Card =
         Card(newId(), p.name, p.url, rewardsUrl = p.rewardsUrl, warn = p.warn).also { save(it) }
 
-    fun addCustom(name: String, url: String, rewardsUrl: String = ""): Card =
-        Card(newId(), name, url, rewardsUrl = rewardsUrl).also { save(it) }
+    fun addCustom(
+        name: String,
+        url: String,
+        rewardsUrl: String = "",
+        member: String = "",
+        points: String = "",
+        goal: String = "",
+        notes: String = "",
+    ): Card =
+        Card(newId(), name, url, rewardsUrl = rewardsUrl, member = member, points = points, goal = goal, notes = notes)
+            .also { save(it) }
 
     /** Adds the card, or replaces the one with the same id. */
     fun save(card: Card) {

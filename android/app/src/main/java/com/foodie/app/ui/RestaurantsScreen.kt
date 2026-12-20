@@ -58,15 +58,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun RestaurantsScreen(vm: FoodieViewModel, modifier: Modifier = Modifier) {
+fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier = Modifier) {
     val cards by vm.cards.collectAsState()
     val selectedId by vm.selectedId.collectAsState()
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val host = remember { WebViewHost() }
-    DisposableEffect(host) { onDispose { host.destroyAll() } }
     LaunchedEffect(cards) { host.retainOnly(cards.map { it.id }.toSet()) }
 
     // File upload from web pages.
@@ -93,17 +91,31 @@ fun RestaurantsScreen(vm: FoodieViewModel, modifier: Modifier = Modifier) {
                 false
             }
         }
-        onDispose { host.fileChooser = null }
+        onDispose {
+            host.fileChooser = null
+            pending?.onReceiveValue(null)
+            pending = null
+        }
     }
 
     // Persist cookies when the app is paused.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) CookieManager.getInstance().flush()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> host.setResumed(true)
+                Lifecycle.Event.ON_PAUSE -> {
+                    host.setResumed(false)
+                    CookieManager.getInstance().flush()
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            host.setResumed(false)
+        }
     }
 
     // Restore the saved selection, then mirror the navigator's selection into the ViewModel.
@@ -157,6 +169,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, modifier: Modifier = Modifier) {
                     val listHidden = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Hidden
                     RestaurantDetail(
                         card = card,
+                        host = host,
                         state = host.stateFor(context, card.id),
                         showBack = listHidden,
                         onBack = { scope.launch { navigator.navigateBack() } },
@@ -187,8 +200,10 @@ fun RestaurantsScreen(vm: FoodieViewModel, modifier: Modifier = Modifier) {
         EditCardSheet(
             card = null,
             onSave = { draft ->
-                val created = vm.addCustom(draft.name, draft.url, draft.rewardsUrl)
-                vm.save(created.copy(member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes))
+                val created = vm.addCustom(
+                    draft.name, draft.url, draft.rewardsUrl,
+                    member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes,
+                )
                 showCustom = false
                 open(created.id)
             },
@@ -221,12 +236,17 @@ fun RestaurantsScreen(vm: FoodieViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun RestaurantDetail(
     card: Card,
+    host: WebViewHost,
     state: BrowserState,
     showBack: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMemberCode: () -> Unit,
 ) {
+    DisposableEffect(card.id) {
+        host.setVisible(card.id)
+        onDispose { host.clearVisible(card.id) }
+    }
     // Rewards is unavailable without a URL; fall back to Order.
     val mode = if (state.mode == SiteMode.Rewards && card.rewardsUrl.isBlank()) SiteMode.Order else state.mode
     val target = if (mode == SiteMode.Rewards) card.rewardsUrl else card.url
