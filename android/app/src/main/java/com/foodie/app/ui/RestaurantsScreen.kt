@@ -1,0 +1,295 @@
+package com.foodie.app.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.foodie.app.data.Card
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier = Modifier) {
+    val cards by vm.cards.collectAsState()
+    val selectedId by vm.selectedId.collectAsState()
+    val navigator = rememberListDetailPaneScaffoldNavigator<String>()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    LaunchedEffect(cards) { host.retainOnly(cards.map { it.id }.toSet()) }
+
+    // File upload from web pages.
+    var pending by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = if (result.resultCode == Activity.RESULT_OK) {
+            WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        } else {
+            null
+        }
+        pending?.onReceiveValue(data)
+        pending = null
+    }
+    DisposableEffect(chooser) {
+        host.fileChooser = { intent, callback ->
+            pending?.onReceiveValue(null)
+            pending = callback
+            try {
+                chooser.launch(intent)
+                true
+            } catch (_: Exception) {
+                pending = null
+                callback.onReceiveValue(null)
+                false
+            }
+        }
+        onDispose {
+            host.fileChooser = null
+            pending?.onReceiveValue(null)
+            pending = null
+        }
+    }
+
+    // Persist cookies when the app is paused.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> host.setResumed(true)
+                Lifecycle.Event.ON_PAUSE -> {
+                    host.setResumed(false)
+                    CookieManager.getInstance().flush()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            host.setResumed(false)
+        }
+    }
+
+    // Restore the saved selection, then mirror the navigator's selection into the ViewModel.
+    LaunchedEffect(navigator) {
+        val saved = vm.selectedId.value
+        if (saved != null && navigator.currentDestination?.contentKey == null && vm.cards.value.any { it.id == saved }) {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, saved)
+        }
+        snapshotFlow {
+            navigator.currentDestination?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }?.contentKey
+        }.collect { vm.select(it) }
+    }
+
+    // If the open card is removed, leave the detail pane.
+    val currentKey = navigator.currentDestination
+        ?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }?.contentKey
+    LaunchedEffect(currentKey, cards) {
+        if (currentKey != null && cards.none { it.id == currentKey }) navigator.navigateBack()
+    }
+
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showCustom by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun open(id: String) {
+        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
+    }
+
+    NavigableListDetailPaneScaffold(
+        modifier = modifier,
+        navigator = navigator,
+        listPane = {
+            AnimatedPane {
+                RestaurantList(
+                    cards = cards,
+                    selectedId = selectedId ?: currentKey,
+                    onOpen = { open(it.id) },
+                    onAdd = { showAdd = true },
+                )
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                val card = navigator.currentDestination?.contentKey?.let { id -> cards.firstOrNull { it.id == id } }
+                if (card == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Pick a restaurant", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    val listHidden = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Hidden
+                    RestaurantDetail(
+                        card = card,
+                        host = host,
+                        state = host.stateFor(context, card.id),
+                        showBack = listHidden,
+                        onBack = { scope.launch { navigator.navigateBack() } },
+                        onEdit = { editingId = card.id },
+                        onMemberCode = { memberDialogId = card.id },
+                    )
+                }
+            }
+        },
+    )
+
+    if (showAdd) {
+        AddRestaurantSheet(
+            existingNames = cards.map { it.name }.toSet(),
+            onPreset = { p ->
+                val card = vm.addPreset(p)
+                showAdd = false
+                open(card.id)
+            },
+            onCustom = {
+                showAdd = false
+                showCustom = true
+            },
+            onDismiss = { showAdd = false },
+        )
+    }
+    if (showCustom) {
+        EditCardSheet(
+            card = null,
+            onSave = { draft ->
+                val created = vm.addCustom(
+                    draft.name, draft.url, draft.rewardsUrl,
+                    member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes,
+                )
+                showCustom = false
+                open(created.id)
+            },
+            onRemove = null,
+            onDismiss = { showCustom = false },
+        )
+    }
+    val editing = cards.firstOrNull { it.id == editingId }
+    if (editing != null) {
+        EditCardSheet(
+            card = editing,
+            onSave = {
+                vm.save(it)
+                editingId = null
+            },
+            onRemove = {
+                vm.remove(editing.id)
+                editingId = null
+            },
+            onDismiss = { editingId = null },
+        )
+    }
+    val memberCard = cards.firstOrNull { it.id == memberDialogId }
+    if (memberCard != null && memberCard.member.isNotBlank()) {
+        MemberCodeDialog(memberCard.name, memberCard.member, onDismiss = { memberDialogId = null })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RestaurantDetail(
+    card: Card,
+    host: WebViewHost,
+    state: BrowserState,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onMemberCode: () -> Unit,
+) {
+    DisposableEffect(card.id) {
+        host.setVisible(card.id)
+        onDispose { host.clearVisible(card.id) }
+    }
+    // Rewards is unavailable without a URL; fall back to Order.
+    val mode = if (state.mode == SiteMode.Rewards && card.rewardsUrl.isBlank()) SiteMode.Order else state.mode
+    val target = if (mode == SiteMode.Rewards) card.rewardsUrl else card.url
+
+    Scaffold(
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = { Text(card.name, maxLines = 1) },
+                    navigationIcon = {
+                        if (showBack) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to list")
+                            }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { state.webView.reload() }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Reload")
+                        }
+                        IconButton(onClick = onMemberCode, enabled = card.member.isNotBlank()) {
+                            Icon(Icons.Filled.Star, contentDescription = "Member code")
+                        }
+                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
+                    },
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    SegmentedButton(
+                        selected = mode == SiteMode.Order,
+                        onClick = { state.mode = SiteMode.Order },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    ) { Text("Order") }
+                    SegmentedButton(
+                        selected = mode == SiteMode.Rewards,
+                        onClick = { state.mode = SiteMode.Rewards },
+                        enabled = card.rewardsUrl.isNotBlank(),
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    ) { Text("Rewards") }
+                }
+            }
+        },
+    ) { padding ->
+        InAppBrowser(state, target, backEnabled = true, modifier = Modifier.padding(padding).consumeWindowInsets(padding))
+    }
+}

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2933">
+<title>Foodie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1f2933; --muted:#667085; --line:#e4e7ec; --accent:#d9480f; --ok:#2f9e44; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111418; --card:#1b1f24; --ink:#e9ecef; --muted:#98a2b3; --line:#2b3038; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top)); background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; flex:1; }
+  main { max-width:640px; margin:0 auto; padding:12px 12px 80px; }
+  button, .btn { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:8px 12px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .name { font-weight:600; font-size:17px; flex:1; }
+  .pts { color:var(--muted); font-size:14px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin:8px 0; }
+  .bar > i { display:block; height:100%; background:var(--accent); }
+  .bar.done > i { background:var(--ok); }
+  .actions { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px; }
+  .actions .btn, .actions button { padding:8px 4px; font-size:14px; }
+  .note { font-size:13px; color:var(--muted); margin-top:6px; }
+  .warn { font-size:12px; color:var(--accent); margin-top:4px; }
+  .empty { text-align:center; color:var(--muted); padding:48px 16px; }
+  input, textarea { font:inherit; width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  dialog { border:none; border-radius:16px; padding:0; width:min(560px, 94vw); max-height:88vh; background:var(--card); color:var(--ink); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .dlg-head { display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .dlg-head h2 { margin:0; font-size:18px; flex:1; }
+  .dlg-body { padding:12px 16px 16px; overflow:auto; max-height:calc(88vh - 60px); }
+  .pick { display:flex; align-items:center; gap:8px; padding:10px 4px; border-bottom:1px solid var(--line); }
+  .pick span { flex:1; }
+  .pick small { color:var(--muted); display:block; }
+  #codeView { background:#fff; color:#000; text-align:center; padding:24px 12px; border-radius:12px; }
+  #codeView svg { width:100%; height:120px; }
+  #codeView .num { font:600 20px ui-monospace, monospace; letter-spacing:2px; margin-top:8px; }
+  .menu { display:flex; flex-direction:column; gap:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Foodie</h1>
+  <button id="menuBtn" aria-label="Menu">⋯</button>
+  <button id="addBtn" class="primary">+ Add</button>
+</header>
+<main id="list"></main>
+
+<!-- Add restaurant -->
+<dialog id="addDlg">
+  <div class="dlg-head"><h2>Add a restaurant</h2><button data-close>✕</button></div>
+  <div class="dlg-body">
+    <input id="search" placeholder="Search restaurants…" autocomplete="off">
+    <div id="pickList"></div>
+    <p class="note">Not listed? <button id="customBtn">Add your own</button></p>
+  </div>
+</dialog>
+
+<!-- Edit card -->
+<dialog id="editDlg">
+  <div class="dlg-head"><h2 id="editTitle">Edit</h2><button data-close>✕</button></div>
+  <div class="dlg-body">
+    <form id="editForm" method="dialog">
+      <label>Name</label><input name="name" required>
+      <label>Ordering website</label><input name="url" type="url" required placeholder="https://…">
+      <label>Rewards page (optional)</label><input name="rewardsUrl" type="url" placeholder="https://…">
+      <label>Member / card number (optional, shown as a barcode)</label><input name="member" autocomplete="off">
+      <div class="row">
+        <div style="flex:1"><label>Points now</label><input name="points" type="number" min="0" inputmode="numeric"></div>
+        <div style="flex:1"><label>Next reward at</label><input name="goal" type="number" min="0" inputmode="numeric"></div>
+      </div>
+      <label>Notes (rewards waiting, expirations…)</label><textarea name="notes" rows="2"></textarea>
+      <div class="row" style="margin-top:14px">
+        <button type="button" id="removeBtn">Remove</button>
+        <span style="flex:1"></span>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Member code -->
+<dialog id="codeDlg">
+  <div class="dlg-head"><h2 id="codeTitle">Member code</h2><button data-close>✕</button></div>
+  <div class="dlg-body">
+    <div id="codeView"></div>
+    <p class="note">Turn your screen brightness up. Some chains use a code that changes every visit; if this one won't scan, sign in on their website and show the code there.</p>
+  </div>
+</dialog>
+
+<!-- Menu -->
+<dialog id="menuDlg">
+  <div class="dlg-head"><h2>Menu</h2><button data-close>✕</button></div>
+  <div class="dlg-body menu">
+    <button id="exportBtn">Back up (download file)</button>
+    <button id="importBtn">Restore from backup</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <p class="note">Your cards are stored only on this device. Ordering and paying happen on each restaurant's own website. Foodie never sees your logins or cards.</p>
+    <p class="note">Tip: use your browser's “Add to Home Screen” to install Foodie like an app.</p>
+  </div>
+</dialog>
+
+<script>
+// ---------- Preset chains ----------
+// [name, ordering site, rewards page or "", note shown on the card or ""]
+const PRESETS = [
+  ["Applebee's", "https://www.applebees.com", "https://www.applebees.com/en/club-applebees", ""],
+  ["Arby's", "https://www.arbys.com", "https://www.arbys.com/deals/", ""],
+  ["Bojangles", "https://www.bojangles.com", "", ""],
+  ["Buffalo Wild Wings", "https://www.buffalowildwings.com", "https://www.buffalowildwings.com/rewards/", ""],
+  ["Burger King", "https://www.bk.com", "https://www.bk.com/rewards", ""],
+  ["CAVA", "https://cava.com", "https://cava.com/rewards", ""],
+  ["Chick-fil-A", "https://www.chick-fil-a.com/order", "https://www.chick-fil-a.com/one", ""],
+  ["Chili's", "https://www.chilis.com", "https://www.chilis.com/rewards", ""],
+  ["Chipotle", "https://www.chipotle.com/order", "https://www.chipotle.com/rewards", ""],
+  ["Culver's", "https://www.culvers.com", "", ""],
+  ["Dairy Queen", "https://www.dairyqueen.com", "", "Rewards are mostly in their app."],
+  ["Dave's Hot Chicken", "https://daveshotchicken.com", "https://daveshotchicken.com/rewards", "Web orders earn points; cashing in rewards requires their app."],
+  ["Del Taco", "https://deltaco.com", "", ""],
+  ["Denny's", "https://www.dennys.com", "", ""],
+  ["Domino's", "https://www.dominos.com", "https://www.dominos.com/en/pages/rewards/", ""],
+  ["Dunkin'", "https://www.dunkindonuts.com", "https://www.dunkindonuts.com/en/dunkinrewards", "Mobile ordering is mostly in their app."],
+  ["Dutch Bros", "https://www.dutchbros.com", "", "Ordering and rewards are mostly in their app."],
+  ["El Pollo Loco", "https://www.elpolloloco.com", "", ""],
+  ["Firehouse Subs", "https://www.firehousesubs.com", "", ""],
+  ["Five Guys", "https://www.fiveguys.com", "", ""],
+  ["IHOP", "https://www.ihop.com", "", ""],
+  ["Jack in the Box", "https://www.jackinthebox.com", "", ""],
+  ["Jersey Mike's", "https://www.jerseymikes.com", "", ""],
+  ["Jimmy John's", "https://www.jimmyjohns.com", "", ""],
+  ["KFC", "https://www.kfc.com", "https://www.kfc.com/rewards", ""],
+  ["Krispy Kreme", "https://www.krispykreme.com", "", ""],
+  ["Little Caesars", "https://littlecaesars.com", "", ""],
+  ["McDonald's", "https://www.mcdonalds.com", "https://www.mcdonalds.com/us/en-us/mymcdonalds.html", "Ordering and rewards are mostly in their app."],
+  ["Moe's Southwest Grill", "https://www.moes.com", "", ""],
+  ["Noodles & Company", "https://www.noodles.com", "", ""],
+  ["Olive Garden", "https://www.olivegarden.com", "", ""],
+  ["Panda Express", "https://www.pandaexpress.com", "", ""],
+  ["Panera Bread", "https://www.panerabread.com", "", ""],
+  ["Papa Johns", "https://www.papajohns.com", "", ""],
+  ["Pizza Hut", "https://www.pizzahut.com", "", ""],
+  ["Popeyes", "https://www.popeyes.com", "https://www.popeyes.com/rewards", ""],
+  ["Portillo's", "https://www.portillos.com", "", ""],
+  ["Qdoba", "https://www.qdoba.com", "", ""],
+  ["Raising Cane's", "https://www.raisingcanes.com", "", ""],
+  ["Shake Shack", "https://shakeshack.com", "", ""],
+  ["Slim Chickens", "https://slimchickens.com", "", ""],
+  ["Smoothie King", "https://www.smoothieking.com", "", ""],
+  ["Sonic", "https://www.sonicdrivein.com", "", ""],
+  ["Starbucks", "https://app.starbucks.com", "https://www.starbucks.com/rewards", ""],
+  ["Subway", "https://www.subway.com", "", ""],
+  ["sweetgreen", "https://www.sweetgreen.com", "", ""],
+  ["Taco Bell", "https://www.tacobell.com", "https://www.tacobell.com/rewards", ""],
+  ["Tropical Smoothie Cafe", "https://www.tropicalsmoothiecafe.com", "", ""],
+  ["Wendy's", "https://order.wendys.com", "https://www.wendys.com/rewards", ""],
+  ["Whataburger", "https://whataburger.com", "", ""],
+  ["Wingstop", "https://www.wingstop.com", "", ""],
+  ["Zaxby's", "https://www.zaxbys.com", "", ""],
+].map(([name, url, rewardsUrl, warn]) => ({ name, url, rewardsUrl, warn }));
+
+// ---------- Storage ----------
+const KEY = "foodie.cards.v1";
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+let cards = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(cards));
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ---------- Code 128 (set B) barcode ----------
+const C128 = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232").split(" ");
+function code128Svg(text) {
+  const vals = [104];
+  for (const ch of text) {
+    const c = ch.charCodeAt(0);
+    if (c < 32 || c > 126) return null;
+    vals.push(c - 32);
+  }
+  vals.push(vals.reduce((s, v, i) => s + v * (i || 1), 0) % 103);
+  const widths = vals.map(v => C128[v]).join("") + "2331112";
+  let x = 10, rects = "";
+  [...widths].forEach((w, i) => {
+    w = +w;
+    if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="60"/>`;
+    x += w;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} 60" preserveAspectRatio="none" shape-rendering="crispEdges">${rects}</svg>`;
+}
+
+// ---------- Rendering ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+
+function render() {
+  const list = $("#list");
+  if (!cards.length) {
+    list.innerHTML = `<div class="empty"><p>No restaurants yet.</p><button class="primary" onclick="openAdd()">+ Add your first</button></div>`;
+    return;
+  }
+  list.innerHTML = cards.map(c => {
+    const pts = Number(c.points) || 0, goal = Number(c.goal) || 0;
+    const pct = goal ? Math.min(100, Math.round(pts / goal * 100)) : 0;
+    const ptsText = goal ? (pts >= goal ? `${pts.toLocaleString()} pts · reward ready` : `${pts.toLocaleString()} pts · ${(goal - pts).toLocaleString()} to go`)
+                         : (c.points !== "" && c.points != null ? `${pts.toLocaleString()} pts` : "");
+    const rewards = safeUrl(c.rewardsUrl);
+    return `<div class="card">
+      <div class="row"><div class="name">${esc(c.name)}</div><div class="pts">${ptsText}</div></div>
+      ${goal ? `<div class="bar ${pts >= goal ? "done" : ""}"><i style="width:${pct}%"></i></div>` : ""}
+      ${c.warn ? `<div class="warn">${esc(c.warn)}</div>` : ""}
+      ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ""}
+      <div class="actions">
+        <a class="btn primary" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">Order</a>
+        ${rewards ? `<a class="btn" href="${esc(rewards)}" target="_blank" rel="noopener">Rewards</a>` : `<button disabled style="opacity:.4">Rewards</button>`}
+        <button onclick="showCode('${c.id}')" ${c.member ? "" : `disabled style="opacity:.4"`}>Code</button>
+        <button onclick="openEdit('${c.id}')">Edit</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+// ---------- Add ----------
+function renderPicks() {
+  const q = $("#search").value.trim().toLowerCase();
+  const have = new Set(cards.map(c => c.name.toLowerCase()));
+  $("#pickList").innerHTML = PRESETS.filter(p => p.name.toLowerCase().includes(q)).map(p => {
+    const added = have.has(p.name.toLowerCase());
+    return `<div class="pick"><span>${esc(p.name)}<small>${esc(new URL(p.url).hostname)}</small></span>
+      <button ${added ? "disabled" : ""} onclick="addPreset(${PRESETS.indexOf(p)}, this)">${added ? "Added" : "Add"}</button></div>`;
+  }).join("") || `<p class="note">No match.</p>`;
+}
+function openAdd() { $("#search").value = ""; renderPicks(); $("#addDlg").showModal(); }
+function addPreset(i, btn) {
+  const p = PRESETS[i];
+  if (!p) return;
+  cards.push({ id: uid(), ...p, member: "", points: "", goal: "", notes: "" });
+  cards.sort((a, b) => a.name.localeCompare(b.name));
+  save(); render();
+  btn.textContent = "Added"; btn.disabled = true;
+}
+
+// ---------- Edit ----------
+let editingId = null;
+function openEdit(id) {
+  editingId = id;
+  const c = id ? cards.find(x => x.id === id) : { name: "", url: "", rewardsUrl: "", member: "", points: "", goal: "", notes: "" };
+  const f = $("#editForm");
+  for (const k of ["name", "url", "rewardsUrl", "member", "points", "goal", "notes"]) f.elements[k].value = c[k] ?? "";
+  $("#editTitle").textContent = id ? c.name : "Add your own";
+  $("#removeBtn").style.visibility = id ? "visible" : "hidden";
+  $("#editDlg").showModal();
+}
+$("#editForm").addEventListener("submit", () => {
+  const f = $("#editForm").elements;
+  const data = {};
+  for (const k of ["name", "url", "rewardsUrl", "member", "points", "goal", "notes"]) data[k] = f[k].value.trim();
+  if (editingId) Object.assign(cards.find(x => x.id === editingId), data);
+  else cards.push({ id: uid(), warn: "", ...data });
+  cards.sort((a, b) => a.name.localeCompare(b.name));
+  save(); render();
+});
+$("#removeBtn").addEventListener("click", () => {
+  const c = cards.find(x => x.id === editingId);
+  if (c && confirm(`Remove ${c.name}?`)) {
+    cards = cards.filter(x => x.id !== editingId);
+    save(); render(); $("#editDlg").close();
+  }
+});
+
+// ---------- Code ----------
+function showCode(id) {
+  const c = cards.find(x => x.id === id);
+  const svg = code128Svg(c.member);
+  $("#codeTitle").textContent = c.name;
+  $("#codeView").innerHTML = (svg || `<p>This number has characters a barcode can't hold.</p>`) + `<div class="num">${esc(c.member)}</div>`;
+  $("#codeDlg").showModal();
+}
+
+// ---------- Backup ----------
+$("#exportBtn").addEventListener("click", () => {
+  const json = JSON.stringify({ app: "foodie", version: 1, cards }, null, 2);
+  const filename = `foodie-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  if (window.FoodieAndroid) return FoodieAndroid.saveBackup(json, filename); // Android app: system Save dialog
+  const blob = new Blob([json], { type: "application/json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("#importBtn").addEventListener("click", () => $("#importFile").click());
+$("#importFile").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.cards)) throw new Error();
+    if (!confirm(`Replace your ${cards.length} cards with ${data.cards.length} from the backup?`)) return;
+    cards = data.cards.map(c => ({ ...c, id: c.id || uid() }));
+    save(); render(); $("#menuDlg").close();
+  } catch { alert("That file isn't a Foodie backup."); }
+  e.target.value = "";
+});
+
+// ---------- Wiring ----------
+$("#addBtn").addEventListener("click", openAdd);
+$("#menuBtn").addEventListener("click", () => $("#menuDlg").showModal());
+$("#search").addEventListener("input", renderPicks);
+$("#customBtn").addEventListener("click", () => { $("#addDlg").close(); openEdit(null); });
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+render();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

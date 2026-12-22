@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Fork -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M37,31V46M43,31V46M49,31V46M37,46Q37,53 43,53Q49,53 49,46M43,53V78"/>
+    <!-- Knife -->
+    <path android:fillColor="#FFFFFF" android:pathData="M65,30C72,34 74,46 71,56H64.5Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M67,56V78"/>
+</vector>
