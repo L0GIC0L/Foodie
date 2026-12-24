@@ -19,6 +19,13 @@ android {
         versionName = "1.0"
     }
 
+    buildTypes {
+        release {
+            // Android refuses an unsigned APK, so the build signs with the debug key. release.yml puts the real signature on releases.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
