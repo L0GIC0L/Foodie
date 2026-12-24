@@ -20,8 +20,15 @@ on the outer screen. Cards stay on the phone; back up and restore them as a JSON
 with the web app's export). "Sign out of all restaurant sites" clears the in-app browser's logins.
 
 Install:
-1. Open `foodie.apk` on the phone.
+1. Download `foodie-(version).apk` from the [latest release](../../releases/latest) and open it on the phone.
 2. Allow installs from that source when asked.
 3. Tap "Install anyway" on the Play Protect warning.
 
 Rebuild: `cd android && ./gradlew assembleDebug` (APK at `android/app/build/outputs/apk/debug/app-debug.apk`).
+
+### Releasing
+
+Raise `versionCode` and `versionName` in `android/app/build.gradle.kts` and write what is new to
+`android/fastlane/metadata/android/en-US/changelogs/(versionCode).txt`. Once that is merged into `main`, the workflow Release
+tests, builds, signs and publishes it. Changes that leave the version alone release nothing. The secret `RELEASE_KEY`
+holds the signing key in Base64. Without it, or with another key than the latest release has, nothing is published.
