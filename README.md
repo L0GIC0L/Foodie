@@ -16,8 +16,14 @@ On your phone, use “Add to Home Screen” to install it.
 ## Android app
 A native Material 3 app for Pixel Fold and other phones (source in `android/`). Your restaurants are listed on one pane
 and the selected restaurant's own website opens inside the app, side by side on the unfolded screen and one at a time
-on the outer screen. Cards stay on the phone; back up and restore them as a JSON file from the Backup tab (compatible
-with the web app's export). "Sign out of all restaurant sites" clears the in-app browser's logins.
+on the outer screen. Cards stay on the phone; back up and restore them as a JSON file from Settings → Backup and logins
+(compatible with the web app's export). "Sign out of all restaurant sites" there clears the in-app browser's logins.
+
+Settings can be searched, and change how the app looks:
+
+- **Look:** light, dark or pure black; colors from the wallpaper (Android 12 and later), Foodie's own orange, ten accents, or any
+  hue of your own; four palettes, three levels of contrast and four corner sizes.
+- **Motion:** springs that bounce or glide, their speed, and **Reduce motion**.
 
 Install:
 1. Download `foodie-(version).apk` from the [latest release](../../releases/latest) and open it on the phone.

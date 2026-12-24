@@ -1,24 +1,36 @@
 package com.foodie.app.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import com.foodie.app.data.Card
 import com.foodie.app.data.CardStore
+import com.foodie.app.data.LookStore
 import com.foodie.app.data.Preset
+import com.foodie.app.data.UiPrefs
 import com.foodie.app.data.decodeBackup
-import com.foodie.app.data.ensureUniqueIds
 import com.foodie.app.data.encodeBackup
+import com.foodie.app.data.ensureUniqueIds
 import com.foodie.app.data.randomCardId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 
 class FoodieViewModel(
     app: Application,
     private val handle: SavedStateHandle,
 ) : AndroidViewModel(app) {
     private val store = CardStore(app)
+    private val lookStore = LookStore(app.getSharedPreferences("look", Context.MODE_PRIVATE))
+    private val _look = MutableStateFlow(lookStore.load())
+
+    /** The look and motion chosen in Settings. */
+    val look: StateFlow<UiPrefs> = _look.asStateFlow()
+
+    fun changeLook(change: UiPrefs.() -> UiPrefs) = lookStore.save(_look.updateAndGet { it.change() })
+
     private val _cards = MutableStateFlow(sorted(store.load()))
     val cards: StateFlow<List<Card>> = _cards.asStateFlow()
 

@@ -5,47 +5,41 @@ import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
 import com.foodie.app.data.decodeBackup
+import com.foodie.app.ui.settings.SettingPage
+import com.foodie.app.ui.settings.settingGroup
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 private class PendingRestore(val json: String, val incoming: Int)
 
+internal class BackupActions(val save: () -> Unit, val restore: () -> Unit, val signOut: () -> Unit)
+
+/** Backing up, restoring and signing out, with the dialogs that ask first. What happened is told in [snackbar]. */
 @Composable
-fun BackupScreen(vm: FoodieViewModel, host: WebViewHost) {
+internal fun rememberBackup(vm: FoodieViewModel, host: WebViewHost, snackbar: SnackbarHostState): BackupActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
     val cards by vm.cards.collectAsState()
     var pending by remember { mutableStateOf<PendingRestore?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -82,35 +76,6 @@ fun BackupScreen(vm: FoodieViewModel, host: WebViewHost) {
             val parsed: List<Card>? = try { decodeBackup(json) } catch (_: Exception) { null }
             if (parsed == null) say("That isn't a valid Foodie backup")
             else pending = PendingRestore(json, parsed.size)
-        }
-    }
-
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Backup", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Your restaurant cards live only on this phone. Your logins live in the in-app browser. " +
-                    "Back up the cards to a file to move them to another phone or keep a copy.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { createLauncher.launch("foodie-backup-${LocalDate.now()}.json") }) {
-                    Text("Back up to file")
-                }
-                OutlinedButton(onClick = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                    Text("Restore from file")
-                }
-            }
-            Text(
-                "Signing out removes your logins from every restaurant site opened in this app. Your cards are kept.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Sign out of all restaurant sites")
-            }
         }
     }
 
@@ -156,4 +121,24 @@ fun BackupScreen(vm: FoodieViewModel, host: WebViewHost) {
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
         )
     }
+
+    return BackupActions(
+        save = { createLauncher.launch("foodie-backup-${LocalDate.now()}.json") },
+        restore = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+        signOut = { confirmSignOut = true },
+    )
 }
+
+/** The page of Settings for the restaurants and logins on this phone. */
+internal fun backupPage(backup: BackupActions) = SettingPage(
+    "backup", "Backup and logins", "Your restaurants in a file, and signing out", Icons.Rounded.Restaurant, 68f,
+    groups = listOf(
+        settingGroup("Backup") {
+            action("Back up to file", "Your restaurants are only on this phone. A file keeps a copy, or moves them to another phone.", Icons.Rounded.Save, backup.save)
+            action("Restore from file", "Replaces the restaurants on this phone with those from a backup", Icons.Rounded.Restore, backup.restore)
+        },
+        settingGroup("Logins") {
+            action("Sign out of all restaurant sites", "Removes your logins from every site opened in this app. Your restaurants stay.", Icons.AutoMirrored.Rounded.Logout, backup.signOut)
+        },
+    ),
+)
