@@ -43,3 +43,6 @@ android/local.properties
 
 # Agent scratch
 .superpowers/
+
+# Pictures the screen tests take with -Proborazzi.test.record=true
+android/app/src/test/screenshots/

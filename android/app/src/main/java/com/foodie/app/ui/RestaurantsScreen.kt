@@ -9,25 +9,23 @@ import android.webkit.WebChromeClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.Redeem
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -50,11 +48,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
+import com.foodie.app.ui.expressive.Badge
+import com.foodie.app.ui.expressive.ConnectedChoice
+import com.foodie.app.ui.expressive.ShapeBadge
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
@@ -163,8 +166,9 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
             AnimatedPane {
                 val card = navigator.currentDestination?.contentKey?.let { id -> cards.firstOrNull { it.id == id } }
                 if (card == null) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Pick a restaurant", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                        ShapeBadge(Icons.Rounded.Restaurant, Badge.PUFFY, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, size = 88.dp)
+                        Text("Pick a restaurant", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     val listHidden = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Hidden
@@ -256,7 +260,7 @@ private fun RestaurantDetail(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(card.name, maxLines = 1) },
+                    title = { Text(card.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
                         if (showBack) {
                             IconButton(onClick = onBack) {
@@ -269,24 +273,18 @@ private fun RestaurantDetail(
                             Icon(Icons.Filled.Refresh, contentDescription = "Reload")
                         }
                         IconButton(onClick = onMemberCode, enabled = card.member.isNotBlank()) {
-                            Icon(Icons.Filled.Star, contentDescription = "Member code")
+                            Icon(Icons.Filled.QrCode2, contentDescription = "Member code")
                         }
                         IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
                     },
                 )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    SegmentedButton(
-                        selected = mode == SiteMode.Order,
-                        onClick = { state.mode = SiteMode.Order },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("Order") }
-                    SegmentedButton(
-                        selected = mode == SiteMode.Rewards,
-                        onClick = { state.mode = SiteMode.Rewards },
-                        enabled = card.rewardsUrl.isNotBlank(),
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Rewards") }
-                }
+                ConnectedChoice(
+                    options = listOf("Order", "Rewards"),
+                    selected = mode.ordinal,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    icons = listOf(Icons.Rounded.ShoppingBag, Icons.Rounded.Redeem),
+                    enabled = { it == SiteMode.Order.ordinal || card.rewardsUrl.isNotBlank() },
+                ) { state.mode = SiteMode.entries[it] }
             }
         },
     ) { padding ->
