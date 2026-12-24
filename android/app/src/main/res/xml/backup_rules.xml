@@ -2,5 +2,4 @@
 <!-- Android 11 and older: keep the SharedPreferences cards, skip WebView logins and caches. -->
 <full-backup-content>
     <exclude domain="root" path="app_webview/" />
-    <exclude domain="cache" path="." />
 </full-backup-content>
