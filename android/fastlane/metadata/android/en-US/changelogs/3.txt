@@ -1,0 +1,1 @@
+Adding and editing a restaurant is clearer: a larger list with a rounded search, and a form in two groups that says what is missing before you save.

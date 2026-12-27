@@ -2,6 +2,7 @@ package com.foodie.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -11,11 +12,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,15 +29,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
+import com.foodie.app.ui.expressive.SectionTitle
+import com.foodie.app.ui.expressive.stackShape
+import com.foodie.app.ui.theme.corner
 
 /**
  * Edits [card], or creates a new custom restaurant when [card] is null.
  * [onSave] receives the card with a blank id when creating; the caller assigns the id.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditCardSheet(
     card: Card?,
@@ -51,54 +59,43 @@ fun EditCardSheet(
     var tried by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(if (card == null) "Add your own" else "Edit ${card.name}", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                name, { name = it }, label = { Text("Name") }, singleLine = true,
-                isError = tried && name.isBlank(),
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                if (card == null) "Add your own" else "Edit ${card.name}",
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp),
             )
-            OutlinedTextField(
-                url, { url = it }, label = { Text("Ordering website") }, singleLine = true,
-                isError = tried && url.isBlank(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                rewardsUrl, { rewardsUrl = it }, label = { Text("Rewards website (optional)") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                member, { member = it }, label = { Text("Member number") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                points, { points = it.filter(Char::isDigit) }, label = { Text("Points") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                goal, { goal = it.filter(Char::isDigit) }, label = { Text("Next reward at") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Group("Restaurant") {
+                Field(name, { name = it }, "Name", missing = tried && name.isBlank())
+                Field(url, { url = it }, "Ordering website", KeyboardType.Uri, missing = tried && url.isBlank())
+                Field(rewardsUrl, { rewardsUrl = it }, "Rewards website (optional)", KeyboardType.Uri)
+            }
+            Group("Your rewards") {
+                Field(member, { member = it }, "Member number", KeyboardType.Number)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(points, { points = it.filter(Char::isDigit) }, "Points", KeyboardType.Number, Modifier.weight(1f))
+                    Field(goal, { goal = it.filter(Char::isDigit) }, "Next reward at", KeyboardType.Number, Modifier.weight(1f))
+                }
+                Field(notes, { notes = it }, "Notes", singleLine = false)
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (onRemove != null) {
-                    OutlinedButton(onClick = { confirmRemove = true }) {
+                    OutlinedButton(onClick = { confirmRemove = true }, shapes = ButtonDefaults.shapes()) {
                         Text("Remove", color = MaterialTheme.colorScheme.error)
                     }
                 }
                 Button(
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
                     onClick = {
                         tried = true
@@ -131,4 +128,37 @@ fun EditCardSheet(
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
         )
     }
+}
+
+/** Fields that belong together, on a card of their own under their heading. */
+@Composable
+private fun Group(title: String, fields: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle(title)
+        Surface(shape = stackShape(0, 1), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = fields)
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    keyboard: KeyboardType = KeyboardType.Text,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+    missing: Boolean = false,
+) {
+    OutlinedTextField(
+        value, onChange,
+        label = { Text(label, maxLines = 1) },
+        singleLine = singleLine,
+        isError = missing,
+        supportingText = if (missing) { { Text("Needed to save") } } else null,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        shape = corner(14.dp),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
