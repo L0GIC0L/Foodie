@@ -3,6 +3,7 @@ package com.foodie.app.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
@@ -88,6 +89,36 @@ class AppTest {
         open(filled = false)
         compose.onNodeWithText("No restaurants yet").assertIsDisplayed()
         picture("light-empty")
+    }
+
+    @Test
+    fun aRestaurantIsFoundAndAdded() {
+        open()
+        compose.onNodeWithContentDescription("Add restaurant").performClick()
+        compose.waitForIdle()
+        picture("light-add")
+        compose.onNode(hasSetTextAction()).performTextInput("zzz")
+        compose.onNodeWithText("Not on the list. Add it yourself with its website.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("subw")
+        go("Subway")
+        assertTrue(model.cards.value.any { it.name == "Subway" })
+    }
+
+    @Test
+    fun yourOwnRestaurantNeedsANameAndAWebsite() {
+        open()
+        compose.onNodeWithContentDescription("Add restaurant").performClick()
+        compose.waitForIdle()
+        go("Add your own")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onAllNodesWithText("Needed to save").assertCountEquals(2)
+        compose.onNodeWithText("Name").performScrollTo().performTextInput("Corner Diner")
+        compose.onNodeWithText("Ordering website").performScrollTo().performTextInput("example.com")
+        picture("light-own-place")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("https://example.com", model.cards.value.single { it.name == "Corner Diner" }.url)
     }
 
     @Test
