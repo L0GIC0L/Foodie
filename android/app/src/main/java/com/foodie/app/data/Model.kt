@@ -21,6 +21,9 @@ data class Card(
     val expires: String = "",
 )
 
+/** Favorites first, then by name. */
+fun inOrder(cards: List<Card>): List<Card> = cards.sortedWith(compareBy({ !it.favorite }, { it.name.lowercase() }))
+
 @Serializable
 data class Backup(
     val app: String = "foodie",

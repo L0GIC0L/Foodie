@@ -5,12 +5,11 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Next
 
-1. **Shortcuts.** Hold the app's icon for the codes of your favorites, and a home screen widget with one of them.
+1. **Scan a member card** with the camera instead of typing its number.
+2. **More code types:** some cards need EAN-13, PDF417 or Aztec.
 
 ## Later
 
-- **Scan a member card** with the camera instead of typing its number.
-- **More code types:** some cards need EAN-13, PDF417 or Aztec.
 - **Order log:** what you ordered and what it cost, so that the usual is easy to repeat.
 - **Search and sort** the list once it is long.
 - **Check the preset websites** by a script, so that dead links are found before you meet them.
@@ -21,6 +20,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Done
 
+- 1.5: member codes from the app's icon and from a home screen widget.
 - 1.4: points can have a last day, with reminders before it.
 - 1.3: member codes from the list on a bright screen, QR codes, favorites, and points without the whole form.
 - 1.2: clearer add and edit sheets.

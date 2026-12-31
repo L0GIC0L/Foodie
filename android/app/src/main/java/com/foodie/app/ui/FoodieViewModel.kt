@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.foodie.app.data.Card
 import com.foodie.app.data.CardStore
 import com.foodie.app.data.LookStore
@@ -12,12 +13,16 @@ import com.foodie.app.data.UiPrefs
 import com.foodie.app.data.decodeBackup
 import com.foodie.app.data.encodeBackup
 import com.foodie.app.data.ensureUniqueIds
+import com.foodie.app.data.inOrder
 import com.foodie.app.data.randomCardId
 import com.foodie.app.reminders.ExpiryReminder
+import com.foodie.app.widget.Codes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 
 class FoodieViewModel(
     app: Application,
@@ -32,12 +37,27 @@ class FoodieViewModel(
 
     fun changeLook(change: UiPrefs.() -> UiPrefs) = lookStore.save(_look.updateAndGet { it.change() })
 
-    private val _cards = MutableStateFlow(sorted(store.load()))
+    private val _cards = MutableStateFlow(inOrder(store.load()))
     val cards: StateFlow<List<Card>> = _cards.asStateFlow()
 
     init {
         // After a move to another phone the cards are there, but nothing looks after them yet.
         if (_cards.value.any { it.expires.isNotBlank() }) ExpiryReminder.set(app, _cards.value)
+        publishCodes()
+    }
+
+    /** The shortcuts and the widget follow the cards. */
+    private fun publishCodes() {
+        viewModelScope.launch(Dispatchers.Default) { Codes.publish(getApplication(), _cards.value) }
+    }
+
+    private val _askedCode = MutableStateFlow<String?>(null)
+
+    /** The restaurant whose member code was asked for from outside the app, until it is on show. */
+    val askedCode: StateFlow<String?> = _askedCode.asStateFlow()
+
+    fun askCode(id: String?) {
+        _askedCode.value = id
     }
 
     val selectedId: StateFlow<String?> = handle.getStateFlow<String?>(SELECTED, null)
@@ -87,14 +107,13 @@ class FoodieViewModel(
     }
 
     private fun update(transform: (List<Card>) -> List<Card>) {
-        val next = sorted(transform(_cards.value))
+        val next = inOrder(transform(_cards.value))
         val watched = _cards.value.any { it.expires.isNotBlank() }
         store.save(next)
         _cards.value = next
         if (next.any { it.expires.isNotBlank() } != watched) ExpiryReminder.set(getApplication(), next)
+        publishCodes()
     }
-
-    private fun sorted(list: List<Card>) = list.sortedWith(compareBy({ !it.favorite }, { it.name.lowercase() }))
 
     private fun newId(): String {
         val taken = _cards.value.map { it.id }.toSet()

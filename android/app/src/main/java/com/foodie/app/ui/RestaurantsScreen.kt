@@ -149,6 +149,13 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val askedCode by vm.askedCode.collectAsState()
+    LaunchedEffect(askedCode) {
+        if (askedCode == null) return@LaunchedEffect
+        memberDialogId = askedCode
+        vm.askCode(null)
+    }
+
     // Android asks only once a card has a day to be reminded of.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun askToRemind(expires: String) {

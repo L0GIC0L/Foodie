@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,9 @@ private fun AppShell(vm: FoodieViewModel, prefs: UiPrefs) {
     /** The page of Settings that is open, if any. */
     var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+
+    val askedCode by vm.askedCode.collectAsState()
+    LaunchedEffect(askedCode) { if (askedCode != null) current = Destination.Restaurants }
 
     // Lives at the root so pages survive switching destinations.
     val host = remember { WebViewHost() }
