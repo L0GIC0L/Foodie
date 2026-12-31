@@ -5,8 +5,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Next
 
-1. **Rewards that run out.** An expiry date for points or a reward, with a reminder before it.
-2. **Shortcuts.** Hold the app's icon for the codes of your favorites, and a home screen widget with one of them.
+1. **Shortcuts.** Hold the app's icon for the codes of your favorites, and a home screen widget with one of them.
 
 ## Later
 
@@ -22,6 +21,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Done
 
+- 1.4: points can have a last day, with reminders before it.
 - 1.3: member codes from the list on a bright screen, QR codes, favorites, and points without the whole form.
 - 1.2: clearer add and edit sheets.
 - 1.1: the look can be changed in Settings.

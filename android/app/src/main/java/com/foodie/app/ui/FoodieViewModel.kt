@@ -13,6 +13,7 @@ import com.foodie.app.data.decodeBackup
 import com.foodie.app.data.encodeBackup
 import com.foodie.app.data.ensureUniqueIds
 import com.foodie.app.data.randomCardId
+import com.foodie.app.reminders.ExpiryReminder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,11 @@ class FoodieViewModel(
     private val _cards = MutableStateFlow(sorted(store.load()))
     val cards: StateFlow<List<Card>> = _cards.asStateFlow()
 
+    init {
+        // After a move to another phone the cards are there, but nothing looks after them yet.
+        if (_cards.value.any { it.expires.isNotBlank() }) ExpiryReminder.set(app, _cards.value)
+    }
+
     val selectedId: StateFlow<String?> = handle.getStateFlow<String?>(SELECTED, null)
 
     fun select(id: String?) {
@@ -51,8 +57,9 @@ class FoodieViewModel(
         points: String = "",
         goal: String = "",
         notes: String = "",
+        expires: String = "",
     ): Card =
-        Card(newId(), name, url, rewardsUrl = rewardsUrl, member = member, points = points, goal = goal, notes = notes)
+        Card(newId(), name, url, rewardsUrl = rewardsUrl, member = member, points = points, goal = goal, notes = notes, expires = expires)
             .also { save(it) }
 
     /** Changes the card with [id], as it is now. */
@@ -81,8 +88,10 @@ class FoodieViewModel(
 
     private fun update(transform: (List<Card>) -> List<Card>) {
         val next = sorted(transform(_cards.value))
+        val watched = _cards.value.any { it.expires.isNotBlank() }
         store.save(next)
         _cards.value = next
+        if (next.any { it.expires.isNotBlank() } != watched) ExpiryReminder.set(getApplication(), next)
     }
 
     private fun sorted(list: List<Card>) = list.sortedWith(compareBy({ !it.favorite }, { it.name.lowercase() }))

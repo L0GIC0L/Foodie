@@ -59,12 +59,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
+import com.foodie.app.data.expiryText
+import com.foodie.app.data.runsOutSoon
 import com.foodie.app.ui.components.roomForLargeTitle
 import com.foodie.app.ui.expressive.Badge
 import com.foodie.app.ui.expressive.ShapeBadge
 import com.foodie.app.ui.expressive.arriving
 import com.foodie.app.ui.expressive.pressedStackShape
 import com.foodie.app.ui.theme.FoodieTheme
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -158,6 +161,11 @@ private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean
                     if (card.favorite) Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = scheme.primary, modifier = Modifier.size(18.dp))
                 }
                 if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyMedium, color = quiet)
+                val today = LocalDate.now()
+                expiryText(card, today)?.let {
+                    val soon = runsOutSoon(card, today)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = if (soon) FontWeight.Bold else null, color = if (soon) scheme.error else quiet)
+                }
                 if (hasGoal) {
                     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
                     val progress by animateFloatAsState(progressFraction(card.points, card.goal), spec, label = "points")
