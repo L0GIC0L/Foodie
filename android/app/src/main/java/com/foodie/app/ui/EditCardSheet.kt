@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,11 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
+import com.foodie.app.data.CodeType
 import com.foodie.app.data.asText
+import com.foodie.app.data.withCode
 import com.foodie.app.ui.expressive.SectionTitle
 import com.foodie.app.ui.expressive.stackShape
 import com.foodie.app.ui.theme.corner
@@ -68,6 +72,7 @@ fun EditCardSheet(
     var url by rememberSaveable { mutableStateOf(card?.url ?: "") }
     var rewardsUrl by rememberSaveable { mutableStateOf(card?.rewardsUrl ?: "") }
     var member by rememberSaveable { mutableStateOf(card?.member ?: "") }
+    var code by rememberSaveable { mutableStateOf<CodeType?>(null) }
     var points by rememberSaveable { mutableStateOf(card?.points ?: "") }
     var goal by rememberSaveable { mutableStateOf(card?.goal ?: "") }
     var notes by rememberSaveable { mutableStateOf(card?.notes ?: "") }
@@ -97,7 +102,7 @@ fun EditCardSheet(
                 Field(rewardsUrl, { rewardsUrl = it }, "Rewards website (optional)", KeyboardType.Uri)
             }
             Group("Your rewards") {
-                Field(member, { member = it }, "Member number", KeyboardType.Number)
+                MemberNumber(member, { member = it }) { number, type -> member = number; code = type }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Field(points, { points = it.filter(Char::isDigit) }, "Points", KeyboardType.Number, Modifier.weight(1f))
                     Field(goal, { goal = it.filter(Char::isDigit) }, "Next reward at", KeyboardType.Number, Modifier.weight(1f))
@@ -128,7 +133,7 @@ fun EditCardSheet(
                                     goal = goal,
                                     notes = notes.trim(),
                                     expires = expires,
-                                ),
+                                ).let { saved -> code?.let(saved::withCode) ?: saved },
                             )
                         }
                     },
@@ -157,6 +162,24 @@ private fun Group(title: String, fields: @Composable ColumnScope.() -> Unit) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = fields)
         }
     }
+}
+
+/** The number of the member card, typed or read from the card, which also tells the type of its code. */
+@Composable
+private fun MemberNumber(number: String, onChange: (String) -> Unit, onScanned: (String, CodeType) -> Unit) {
+    val context = LocalContext.current
+    val scanner = LocalCardScanner.current
+    var failed by rememberSaveable { mutableStateOf(false) }
+    Field(
+        number, onChange, "Member number", KeyboardType.Number,
+        action = {
+            IconButton(onClick = {
+                failed = false
+                scanner.scan(context, onFound = onScanned, onFailed = { failed = true })
+            }) { Icon(Icons.Rounded.PhotoCamera, contentDescription = "Scan the member card") }
+        },
+    )
+    if (failed) Text("The scanner did not start or found nothing. Try again, or type the number.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
 /** The day the points run out, picked from a calendar. */
@@ -197,10 +220,12 @@ private fun Field(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     missing: Boolean = false,
+    action: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label, maxLines = 1) },
+        trailingIcon = action,
         singleLine = singleLine,
         isError = missing,
         supportingText = if (missing) { { Text("Needed to save") } } else null,

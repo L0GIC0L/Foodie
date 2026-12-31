@@ -8,6 +8,7 @@ coreKtx = "1.20.0"
 lifecycle = "2.11.1"
 serialization = "1.13.0"
 zxing = "3.5.4"
+codeScanner = "16.1.0"
 work = "2.12.0"
 glance = "1.2.0"
 junit = "4.13.2"
@@ -30,6 +31,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-glance-appwidget-testing = { module = "androidx.glance:glance-appwidget-testing", version.ref = "glance" }
+play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }

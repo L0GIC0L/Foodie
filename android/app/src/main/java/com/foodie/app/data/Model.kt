@@ -17,6 +17,8 @@ data class Card(
     val favorite: Boolean = false,
     /** Whether the member number is shown as a QR code instead of a barcode. */
     val qr: Boolean = false,
+    /** The name of the [CodeType], or blank in cards from before there were more than two. */
+    val code: String = "",
     /** The last day of the points as 2027-01-31, or blank. */
     val expires: String = "",
 )

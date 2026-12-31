@@ -1,0 +1,1 @@
+Scan a member card with the camera instead of typing its number: tap the camera next to the member number. The code is then drawn as on the card, and more types can be chosen, such as EAN-13, UPC-A, PDF417 and Aztec.
