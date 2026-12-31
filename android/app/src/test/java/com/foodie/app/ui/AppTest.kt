@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,12 +22,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.foodie.app.data.AccentColor
+import com.foodie.app.data.CardSort
 import com.foodie.app.data.CodeType
 import com.foodie.app.data.Corners
+import com.foodie.app.data.PRESETS
 import com.foodie.app.data.PaletteStyle
 import com.foodie.app.data.ThemeMode
 import com.foodie.app.data.UiPrefs
@@ -239,6 +243,60 @@ class AppTest {
         go("PDF417")
         go("UPC-E")
         compose.onNodeWithText("This number does not fit UPC-E", substring = true).assertExists()
+    }
+
+    @Test
+    fun aCardScannedForANewRestaurantKeepsItsType() {
+        scanner = CardScanner { _, onFound, _ -> onFound("12345678", CodeType.ITF) }
+        open()
+        compose.onNodeWithContentDescription("Add restaurant").performClick()
+        compose.waitForIdle()
+        go("Add your own")
+        compose.onNodeWithText("Name").performTextInput("Corner Diner")
+        compose.onNodeWithText("Ordering website").performTextInput("diner.example")
+        compose.onNodeWithContentDescription("Scan the member card").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("12345678" to CodeType.ITF, newModel().cards.value.single { it.name == "Corner Diner" }.let { it.member to it.codeType })
+    }
+
+    @Test
+    fun ordersAreKeptAndRepeated() {
+        open()
+        compose.onNodeWithContentDescription("More for Panera Bread").performClick()
+        go("Orders")
+        compose.onNodeWithText("What you ordered").performTextInput("Soup and bread")
+        compose.onNodeWithText("Price (optional)").performTextInput("12.x")
+        compose.onNodeWithText("Add").assertIsNotEnabled()
+        compose.onNodeWithText("12.x").performTextReplacement("12.50")
+        go("Add")
+        compose.onNodeWithContentDescription("Ordered Soup and bread again today").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("$25.00 this month · $25.00 in all").assertExists()
+        picture("light-orders")
+        assertEquals(listOf(1250L, 1250L), newModel().cards.value.single { it.name == "Panera Bread" }.orders.map { it.cents })
+        compose.onAllNodesWithContentDescription("Remove Soup and bread").onFirst().performClick()
+        compose.waitForIdle()
+        assertEquals(1, model.cards.value.single { it.name == "Panera Bread" }.orders.size)
+    }
+
+    @Test
+    fun aLongListIsSearchedAndSorted() {
+        open()
+        compose.onNodeWithText("Search restaurants").assertDoesNotExist()
+        compose.runOnUiThread { for (p in PRESETS.filter { p -> model.cards.value.none { it.name == p.name } }.take(4)) model.addPreset(p) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Sort by Name").performClick()
+        go("Closest reward")
+        picture("light-sorted")
+        fun top(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("Starbucks") < top("Chipotle"))
+        assertEquals(CardSort.REWARD, newModel().sort.value)
+        compose.onNodeWithText("Search restaurants").performTextInput("guac")
+        compose.waitForIdle()
+        compose.onNodeWithText("Chipotle").assertExists()
+        compose.onNodeWithText("Starbucks").assertDoesNotExist()
     }
 
     @Test

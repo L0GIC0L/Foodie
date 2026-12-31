@@ -21,6 +21,7 @@ data class Card(
     val code: String = "",
     /** The last day of the points as 2027-01-31, or blank. */
     val expires: String = "",
+    val orders: List<Order> = emptyList(),
 )
 
 /** Favorites first, then by name. */

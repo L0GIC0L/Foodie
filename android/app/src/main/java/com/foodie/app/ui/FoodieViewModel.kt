@@ -2,10 +2,12 @@ package com.foodie.app.ui
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.foodie.app.data.Card
+import com.foodie.app.data.CardSort
 import com.foodie.app.data.CardStore
 import com.foodie.app.data.LookStore
 import com.foodie.app.data.Preset
@@ -29,6 +31,7 @@ class FoodieViewModel(
     private val handle: SavedStateHandle,
 ) : AndroidViewModel(app) {
     private val store = CardStore(app)
+    private val listPrefs = app.getSharedPreferences("list", Context.MODE_PRIVATE)
     private val lookStore = LookStore(app.getSharedPreferences("look", Context.MODE_PRIVATE))
     private val _look = MutableStateFlow(lookStore.load())
 
@@ -36,6 +39,16 @@ class FoodieViewModel(
     val look: StateFlow<UiPrefs> = _look.asStateFlow()
 
     fun changeLook(change: UiPrefs.() -> UiPrefs) = lookStore.save(_look.updateAndGet { it.change() })
+
+    private val _sort = MutableStateFlow(CardSort.entries.firstOrNull { it.name == listPrefs.getString(SORT, null) } ?: CardSort.NAME)
+
+    /** The order of the list. */
+    val sort: StateFlow<CardSort> = _sort.asStateFlow()
+
+    fun sortBy(sort: CardSort) {
+        _sort.value = sort
+        listPrefs.edit { putString(SORT, sort.name) }
+    }
 
     private val _cards = MutableStateFlow(inOrder(store.load()))
     val cards: StateFlow<List<Card>> = _cards.asStateFlow()
@@ -69,18 +82,8 @@ class FoodieViewModel(
     fun addPreset(p: Preset): Card =
         Card(newId(), p.name, p.url, rewardsUrl = p.rewardsUrl, warn = p.warn).also { save(it) }
 
-    fun addCustom(
-        name: String,
-        url: String,
-        rewardsUrl: String = "",
-        member: String = "",
-        points: String = "",
-        goal: String = "",
-        notes: String = "",
-        expires: String = "",
-    ): Card =
-        Card(newId(), name, url, rewardsUrl = rewardsUrl, member = member, points = points, goal = goal, notes = notes, expires = expires)
-            .also { save(it) }
+    /** Adds a new restaurant with all that [draft] holds, under an id of its own. */
+    fun addCustom(draft: Card): Card = draft.copy(id = newId()).also { save(it) }
 
     /** Changes the card with [id], as it is now. */
     fun change(id: String, change: Card.() -> Card) {
@@ -124,5 +127,6 @@ class FoodieViewModel(
 
     private companion object {
         const val SELECTED = "selectedId"
+        const val SORT = "sort"
     }
 }
