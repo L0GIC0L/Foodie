@@ -1,6 +1,14 @@
 package com.foodie.app.ui
 
 import android.app.Application
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import com.foodie.app.reminders.ExpiryReminder
+import java.time.LocalDate
+import org.robolectric.Shadows.shadowOf
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Rect
@@ -121,6 +129,44 @@ class AppTest {
         compose.onNodeWithText("Save").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("https://example.com", model.cards.value.single { it.name == "Corner Diner" }.url)
+    }
+
+    @Test
+    fun pointsGetALastDayAndAReminder() {
+        val app = compose.activity.application
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())
+        open()
+        val today = LocalDate.now()
+        val card = model.cards.value.first { it.name == "Chipotle" }
+        compose.runOnUiThread { model.change(card.id) { copy(expires = today.plusDays(1).toString()) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Points run out tomorrow").assertIsDisplayed()
+        assertEquals(1, WorkManager.getInstance(app).getWorkInfosForUniqueWork("expiry").get().count { !it.state.isFinished })
+        picture("light-expiry")
+
+        val phone = shadowOf(app.getSystemService(NotificationManager::class.java))
+        ExpiryReminder.remind(app, today)
+        assertEquals(0, phone.size())
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ExpiryReminder.remind(app, today)
+        assertEquals("Points run out tomorrow", phone.allNotifications.single().extras.getString(Notification.EXTRA_TEXT))
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        ExpiryReminder.remind(app, today)
+        assertEquals(0, phone.size())
+
+        compose.onNodeWithContentDescription("More for Chipotle").performClick()
+        go("Edit")
+        compose.onNodeWithContentDescription("Points do not run out").performScrollTo()
+        picture("light-expiry-edit")
+        compose.onNodeWithContentDescription("Points do not run out").performClick()
+        compose.onNodeWithText("Points run out on…").performScrollTo().performClick()
+        compose.waitForIdle()
+        picture("light-expiry-pick")
+        go("Cancel")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("", model.cards.value.first { it.id == card.id }.expires)
+        assertEquals(0, WorkManager.getInstance(app).getWorkInfosForUniqueWork("expiry").get().count { !it.state.isFinished })
     }
 
     @Test

@@ -1,8 +1,10 @@
 package com.foodie.app.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -55,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
+import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.expressive.Badge
 import com.foodie.app.ui.expressive.ConnectedChoice
 import com.foodie.app.ui.expressive.ShapeBadge
@@ -146,6 +149,12 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Android asks only once a card has a day to be reminded of.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    fun askToRemind(expires: String) {
+        if (expires.isNotBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ExpiryReminder.allowed(context)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     fun open(id: String) {
         scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
     }
@@ -214,8 +223,9 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
             onSave = { draft ->
                 val created = vm.addCustom(
                     draft.name, draft.url, draft.rewardsUrl,
-                    member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes,
+                    member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes, expires = draft.expires,
                 )
+                askToRemind(created.expires)
                 showCustom = false
                 open(created.id)
             },
@@ -229,6 +239,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
             card = editing,
             onSave = {
                 vm.save(it)
+                if (it.expires != editing.expires) askToRemind(it.expires)
                 editingId = null
             },
             onRemove = {

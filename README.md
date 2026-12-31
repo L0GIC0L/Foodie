@@ -20,7 +20,8 @@ on the outer screen. Cards stay on the phone; back up and restore them as a JSON
 (compatible with the web app's export). "Sign out of all restaurant sites" there clears the in-app browser's logins.
 
 The member code opens straight from the list, as a barcode or a QR code, on a bright screen that stays on. Favorites come
-first, and points can be updated as earned, spent or counted. What is planned next is in [ROADMAP.md](ROADMAP.md).
+first, and points can be updated as earned, spent or counted. Points can have a last day, and the
+phone reminds you a week and a day before. What is planned next is in [ROADMAP.md](ROADMAP.md).
 
 Settings can be searched, and change how the app looks:
 
