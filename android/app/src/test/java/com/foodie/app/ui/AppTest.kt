@@ -1,6 +1,7 @@
 package com.foodie.app.ui
 
 import android.app.Application
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
@@ -32,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /** The whole app on made-up restaurants. With -Proborazzi.test.record=true it leaves pictures in src/test/screenshots. */
 @RunWith(RobolectricTestRunner::class)
@@ -119,6 +121,40 @@ class AppTest {
         compose.onNodeWithText("Save").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("https://example.com", model.cards.value.single { it.name == "Corner Diner" }.url)
+    }
+
+    @Test
+    fun theMemberCodeOpensFromTheListAsBarcodeOrQrCode() {
+        open()
+        compose.onNodeWithContentDescription("Member code of Dairy Queen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Member code of Chipotle").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Barcode").assertIsDisplayed()
+        val window = ShadowDialog.getLatestDialog().window!!
+        assertEquals(1f, window.attributes.screenBrightness)
+        assertTrue(window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+        picture("light-barcode")
+        go("QR code")
+        compose.onNodeWithContentDescription("QR code").assertIsDisplayed()
+        picture("light-qr")
+        go("Update points")
+        compose.onNode(hasSetTextAction()).performTextInput("350")
+        compose.onNodeWithText("1,550 pts · reward ready").assertIsDisplayed()
+        picture("light-points")
+        go("Save")
+        // As after the app was closed.
+        assertEquals("1550" to true, newModel().cards.value.single { it.name == "Chipotle" }.let { it.points to it.qr })
+    }
+
+    @Test
+    fun favoritesComeFirst() {
+        open()
+        compose.onNodeWithContentDescription("More for Wendy's").performScrollTo().performClick()
+        compose.waitForIdle()
+        go("Add to favorites")
+        assertEquals("Wendy's", model.cards.value.first().name)
+        compose.onNodeWithContentDescription("Favorite").assertExists()
+        picture("light-favorite")
     }
 
     @Test

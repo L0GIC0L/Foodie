@@ -13,6 +13,10 @@ data class Card(
     val points: String = "",
     val goal: String = "",
     val notes: String = "",
+    /** Favorites come first in the list. */
+    val favorite: Boolean = false,
+    /** Whether the member number is shown as a QR code instead of a barcode. */
+    val qr: Boolean = false,
 )
 
 @Serializable

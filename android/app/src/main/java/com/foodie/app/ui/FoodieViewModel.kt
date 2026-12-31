@@ -55,6 +55,11 @@ class FoodieViewModel(
         Card(newId(), name, url, rewardsUrl = rewardsUrl, member = member, points = points, goal = goal, notes = notes)
             .also { save(it) }
 
+    /** Changes the card with [id], as it is now. */
+    fun change(id: String, change: Card.() -> Card) {
+        _cards.value.firstOrNull { it.id == id }?.let { save(it.change()) }
+    }
+
     /** Adds the card, or replaces the one with the same id. */
     fun save(card: Card) {
         update { list -> list.filter { it.id != card.id } + card }
@@ -80,7 +85,7 @@ class FoodieViewModel(
         _cards.value = next
     }
 
-    private fun sorted(list: List<Card>) = list.sortedBy { it.name.lowercase() }
+    private fun sorted(list: List<Card>) = list.sortedWith(compareBy({ !it.favorite }, { it.name.lowercase() }))
 
     private fun newId(): String {
         val taken = _cards.value.map { it.id }.toSet()
