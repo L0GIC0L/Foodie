@@ -143,6 +143,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun open(id: String) {
@@ -159,6 +160,12 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                     selectedId = selectedId ?: currentKey,
                     onOpen = { open(it.id) },
                     onAdd = { showAdd = true },
+                    actions = CardActions(
+                        code = { memberDialogId = it.id },
+                        favorite = { c -> vm.change(c.id) { copy(favorite = !favorite) } },
+                        points = { pointsId = it.id },
+                        edit = { editingId = it.id },
+                    ),
                 )
             }
         },
@@ -233,7 +240,15 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     }
     val memberCard = cards.firstOrNull { it.id == memberDialogId }
     if (memberCard != null && memberCard.member.isNotBlank()) {
-        MemberCodeDialog(memberCard.name, memberCard.member, onDismiss = { memberDialogId = null })
+        MemberCodeDialog(
+            memberCard,
+            onQr = { on -> vm.change(memberCard.id) { copy(qr = on) } },
+            onPoints = { memberDialogId = null; pointsId = memberCard.id },
+            onDismiss = { memberDialogId = null },
+        )
+    }
+    cards.firstOrNull { it.id == pointsId }?.let { card ->
+        PointsSheet(card, onSave = { n -> vm.change(card.id) { copy(points = n.toString()) }; pointsId = null }, onDismiss = { pointsId = null })
     }
 }
 

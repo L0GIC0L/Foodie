@@ -19,6 +19,9 @@ and the selected restaurant's own website opens inside the app, side by side on 
 on the outer screen. Cards stay on the phone; back up and restore them as a JSON file from Settings → Backup and logins
 (compatible with the web app's export). "Sign out of all restaurant sites" there clears the in-app browser's logins.
 
+The member code opens straight from the list, as a barcode or a QR code, on a bright screen that stays on. Favorites come
+first, and points can be updated as earned, spent or counted. What is planned next is in [ROADMAP.md](ROADMAP.md).
+
 Settings can be searched, and change how the app looks:
 
 - **Look:** light, dark or pure black; colors from the wallpaper (Android 12 and later), Foodie's own orange, ten accents, or any

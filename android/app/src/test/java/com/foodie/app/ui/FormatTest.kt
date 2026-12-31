@@ -4,6 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FormatTest {
+    @Test
+    fun pointsAreEarnedSpentOrCounted() {
+        assertEquals(1250L, newPoints("1200", "50", 0))
+        assertEquals(50L, newPoints("", "50", 0))
+        assertEquals(700L, newPoints("1200", "500", 1))
+        assertEquals(0L, newPoints("100", "500", 1))
+        assertEquals(80L, newPoints("1200", "80", 2))
+        assertEquals(null, newPoints("1200", "", 0))
+    }
+
     @Test fun pointsToGo() = assertEquals("1,200 pts · 300 to go", pointsText("1200", "1500"))
     @Test fun rewardReady() = assertEquals("1,500 pts · reward ready", pointsText("1500", "1500"))
     @Test fun rewardReadyOver() = assertEquals("2,000 pts · reward ready", pointsText("2000", "1500"))

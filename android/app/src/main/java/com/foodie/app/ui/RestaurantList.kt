@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,18 +14,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Loyalty
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +47,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -59,18 +73,19 @@ fun RestaurantList(
     selectedId: String?,
     onOpen: (Card) -> Unit,
     onAdd: () -> Unit,
+    actions: CardActions = CardActions(),
     modifier: Modifier = Modifier,
 ) {
     val large = roomForLargeTitle()
     val behavior = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val title: @Composable () -> Unit = { Text("Foodie", fontWeight = FontWeight.Bold) }
-    val actions: @Composable RowScope.() -> Unit = {
+    val bar: @Composable RowScope.() -> Unit = {
         FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.Add, contentDescription = "Add restaurant") }
     }
     Scaffold(
         modifier = modifier.nestedScroll(behavior.nestedScrollConnection),
         topBar = {
-            if (large) MediumFlexibleTopAppBar(title, actions = actions, scrollBehavior = behavior) else TopAppBar(title, actions = actions, scrollBehavior = behavior)
+            if (large) MediumFlexibleTopAppBar(title, actions = bar, scrollBehavior = behavior) else TopAppBar(title, actions = bar, scrollBehavior = behavior)
         },
     ) { padding ->
         if (cards.isEmpty()) {
@@ -96,16 +111,24 @@ fun RestaurantList(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 itemsIndexed(cards, key = { _, card -> card.id }) { i, card ->
-                    RestaurantCard(card, i, cards.size, selected = card.id == selectedId, Modifier.animateItem().arriving(i)) { onOpen(card) }
+                    RestaurantCard(card, i, cards.size, selected = card.id == selectedId, actions, Modifier.animateItem().arriving(i)) { onOpen(card) }
                 }
             }
         }
     }
 }
 
+/** What can be done with a restaurant from the list. */
+class CardActions(
+    val code: (Card) -> Unit = {},
+    val favorite: (Card) -> Unit = {},
+    val points: (Card) -> Unit = {},
+    val edit: (Card) -> Unit = {},
+)
+
 /** A restaurant in the stack. Its badge changes shape while it is pressed or open. */
 @Composable
-private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean, actions: CardActions, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -122,7 +145,7 @@ private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean
         contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.heightIn(min = 76.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 76.dp).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             // A reward that is ready stands out, as does the restaurant that is open.
             ShapeBadge(
                 if (ready) Icons.Rounded.Redeem else Icons.Rounded.Restaurant, Badge.COOKIE,
@@ -130,7 +153,10 @@ private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean
                 active = pressed || selected,
             )
             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(card.name, style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(card.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                    if (card.favorite) Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                }
                 if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyMedium, color = quiet)
                 if (hasGoal) {
                     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
@@ -140,7 +166,21 @@ private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean
                 if (card.warn.isNotBlank()) Text(card.warn, style = MaterialTheme.typography.bodySmall, color = scheme.error)
                 if (card.notes.isNotBlank()) Text(card.notes, style = MaterialTheme.typography.bodySmall, color = quiet)
             }
+            if (card.member.isNotBlank()) IconButton(onClick = { actions.code(card) }) { Icon(Icons.Rounded.QrCode2, contentDescription = "Member code of ${card.name}") }
+            CardMenu(card, actions)
         }
+    }
+}
+
+@Composable
+private fun CardMenu(card: Card, actions: CardActions) = Box {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${card.name}") }
+    DropdownMenu(open, onDismissRequest = { open = false }) {
+        fun pick(action: (Card) -> Unit): () -> Unit = { open = false; action(card) }
+        DropdownMenuItem({ Text(if (card.favorite) "Remove from favorites" else "Add to favorites") }, pick(actions.favorite), leadingIcon = { Icon(if (card.favorite) Icons.Rounded.StarBorder else Icons.Rounded.Star, contentDescription = null) })
+        DropdownMenuItem({ Text("Update points") }, pick(actions.points), leadingIcon = { Icon(Icons.Rounded.Loyalty, contentDescription = null) })
+        DropdownMenuItem({ Text("Edit") }, pick(actions.edit), leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) })
     }
 }
 
