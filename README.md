@@ -22,7 +22,8 @@ on the outer screen. Cards stay on the phone; back up and restore them as a JSON
 A member card can be scanned with the camera instead of typed. That uses the scanner of Google Play services, which reads the
 card on the phone and gives Foodie the number only; Google may collect usage statistics about the scanner itself. The member
 code opens straight from the list, as a barcode, a QR code or another type the card has, on a bright screen that stays on. Favorites come
-first, and points can be updated as earned, spent or counted. Points can have a last day, and the
+first, and points can be updated as earned, spent or counted. "Orders" in a restaurant's menu keeps what you ordered and what it cost.
+The list can be sorted by name, closest reward or last order, and searched once it is long. Points can have a last day, and the
 phone reminds you a week and a day before. Hold the app's icon, or use the
 widget, to get to a member code at once. What is planned next is in [ROADMAP.md](ROADMAP.md).
 

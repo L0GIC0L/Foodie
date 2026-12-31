@@ -89,7 +89,7 @@ fun AddRestaurantSheet(
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+internal fun SearchField(query: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     val none = Color.Transparent
     TextField(
         value = query,
@@ -107,7 +107,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             focusedIndicatorColor = none,
             unfocusedIndicatorColor = none,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

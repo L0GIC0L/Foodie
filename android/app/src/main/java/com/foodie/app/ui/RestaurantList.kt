@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Loyalty
 import androidx.compose.material.icons.rounded.MoreVert
@@ -59,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
+import com.foodie.app.data.CardSort
+import com.foodie.app.data.arranged
 import com.foodie.app.data.expiryText
 import com.foodie.app.data.runsOutSoon
 import com.foodie.app.ui.components.roomForLargeTitle
@@ -78,11 +83,17 @@ fun RestaurantList(
     onAdd: () -> Unit,
     actions: CardActions = CardActions(),
     modifier: Modifier = Modifier,
+    sort: CardSort = CardSort.NAME,
+    onSort: (CardSort) -> Unit = {},
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val long = cards.size >= LONG
+    val shown = remember(cards, sort, query, long) { arranged(cards, sort, if (long) query else "") }
     val large = roomForLargeTitle()
     val behavior = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val title: @Composable () -> Unit = { Text("Foodie", fontWeight = FontWeight.Bold) }
     val bar: @Composable RowScope.() -> Unit = {
+        if (cards.size > 1) SortMenu(sort, onSort)
         FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.Add, contentDescription = "Add restaurant") }
     }
     Scaffold(
@@ -113,11 +124,28 @@ fun RestaurantList(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                itemsIndexed(cards, key = { _, card -> card.id }) { i, card ->
-                    RestaurantCard(card, i, cards.size, selected = card.id == selectedId, actions, Modifier.animateItem().arriving(i)) { onOpen(card) }
+                if (long) item(key = "search") { SearchField(query, Modifier.padding(bottom = 10.dp)) { query = it } }
+                if (shown.isEmpty()) item(key = "none") { Text("Nothing found for “$query”.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
+                itemsIndexed(shown, key = { _, card -> card.id }) { i, card ->
+                    RestaurantCard(card, i, shown.size, selected = card.id == selectedId, actions, Modifier.animateItem().arriving(i)) { onOpen(card) }
                 }
             }
         }
+    }
+}
+
+/** From this many restaurants on the list has a search field. */
+private const val LONG = 8
+
+@Composable
+private fun SortMenu(sort: CardSort, onSort: (CardSort) -> Unit) = Box {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort by ${sort.label}") }
+    DropdownMenu(open, onDismissRequest = { open = false }) {
+        for (way in CardSort.entries) DropdownMenuItem(
+            { Text(way.label) }, { open = false; onSort(way) },
+            trailingIcon = if (way == sort) { { Icon(Icons.Rounded.Check, contentDescription = "Chosen") } } else null,
+        )
     }
 }
 
@@ -126,6 +154,7 @@ class CardActions(
     val code: (Card) -> Unit = {},
     val favorite: (Card) -> Unit = {},
     val points: (Card) -> Unit = {},
+    val orders: (Card) -> Unit = {},
     val edit: (Card) -> Unit = {},
 )
 
@@ -188,6 +217,7 @@ private fun CardMenu(card: Card, actions: CardActions) = Box {
         fun pick(action: (Card) -> Unit): () -> Unit = { open = false; action(card) }
         DropdownMenuItem({ Text(if (card.favorite) "Remove from favorites" else "Add to favorites") }, pick(actions.favorite), leadingIcon = { Icon(if (card.favorite) Icons.Rounded.StarBorder else Icons.Rounded.Star, contentDescription = null) })
         DropdownMenuItem({ Text("Update points") }, pick(actions.points), leadingIcon = { Icon(Icons.Rounded.Loyalty, contentDescription = null) })
+        DropdownMenuItem({ Text("Orders") }, pick(actions.orders), leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null) })
         DropdownMenuItem({ Text("Edit") }, pick(actions.edit), leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) })
     }
 }

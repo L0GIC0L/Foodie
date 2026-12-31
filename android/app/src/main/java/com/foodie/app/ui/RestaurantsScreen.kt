@@ -62,12 +62,14 @@ import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.expressive.Badge
 import com.foodie.app.ui.expressive.ConnectedChoice
 import com.foodie.app.ui.expressive.ShapeBadge
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier = Modifier) {
     val cards by vm.cards.collectAsState()
+    val sort by vm.sort.collectAsState()
     val selectedId by vm.selectedId.collectAsState()
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
     val scope = rememberCoroutineScope()
@@ -147,6 +149,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var ordersId by rememberSaveable { mutableStateOf<String?>(null) }
     var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -177,10 +180,13 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                     selectedId = selectedId ?: currentKey,
                     onOpen = { open(it.id) },
                     onAdd = { showAdd = true },
+                    sort = sort,
+                    onSort = vm::sortBy,
                     actions = CardActions(
                         code = { memberDialogId = it.id },
                         favorite = { c -> vm.change(c.id) { copy(favorite = !favorite) } },
                         points = { pointsId = it.id },
+                        orders = { ordersId = it.id },
                         edit = { editingId = it.id },
                     ),
                 )
@@ -229,10 +235,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
         EditCardSheet(
             card = null,
             onSave = { draft ->
-                val created = vm.addCustom(
-                    draft.name, draft.url, draft.rewardsUrl,
-                    member = draft.member, points = draft.points, goal = draft.goal, notes = draft.notes, expires = draft.expires,
-                )
+                val created = vm.addCustom(draft)
                 askToRemind(created.expires)
                 showCustom = false
                 open(created.id)
@@ -265,6 +268,9 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
             onPoints = { memberDialogId = null; pointsId = memberCard.id },
             onDismiss = { memberDialogId = null },
         )
+    }
+    cards.firstOrNull { it.id == ordersId }?.let { card ->
+        OrdersSheet(card, LocalDate.now(), onChange = { vm.change(card.id, it) }, onDismiss = { ordersId = null })
     }
     cards.firstOrNull { it.id == pointsId }?.let { card ->
         PointsSheet(card, onSave = { n -> vm.change(card.id) { copy(points = n.toString()) }; pointsId = null }, onDismiss = { pointsId = null })

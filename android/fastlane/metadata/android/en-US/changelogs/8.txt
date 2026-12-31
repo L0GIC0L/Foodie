@@ -1,0 +1,1 @@
+Orders, in the menu of each restaurant, keeps what you ordered and what it cost, and repeats the usual with one tap. The list can be sorted by name, closest reward or last order, and has a search field from eight restaurants on. Fixed: a card scanned while adding your own restaurant now keeps its type of code.
