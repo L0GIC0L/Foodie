@@ -44,7 +44,7 @@ val PRESETS: List<Preset> = listOf(
     Preset("Slim Chickens", "https://slimchickens.com", "", ""),
     Preset("Smoothie King", "https://www.smoothieking.com", "", ""),
     Preset("Sonic", "https://www.sonicdrivein.com", "", ""),
-    Preset("Starbucks", "https://app.starbucks.com", "https://www.starbucks.com/rewards", ""),
+    Preset("Starbucks", "https://www.starbucks.com", "https://www.starbucks.com/rewards", ""),
     Preset("Subway", "https://www.subway.com", "", ""),
     Preset("sweetgreen", "https://www.sweetgreen.com", "", ""),
     Preset("Taco Bell", "https://www.tacobell.com", "https://www.tacobell.com/rewards", ""),
