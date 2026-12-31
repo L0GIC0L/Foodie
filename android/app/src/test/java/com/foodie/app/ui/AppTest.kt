@@ -170,6 +170,18 @@ class AppTest {
     }
 
     @Test
+    fun aShortcutShowsTheMemberCodeFromAnywhere() {
+        open()
+        go("Settings")
+        compose.runOnUiThread { model.askCode(model.cards.value.first { it.name == "Chipotle" }.id) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Barcode").assertIsDisplayed()
+        go("Close")
+        compose.onNodeWithContentDescription("Barcode").assertDoesNotExist()
+        assertEquals(null, model.askedCode.value)
+    }
+
+    @Test
     fun theMemberCodeOpensFromTheListAsBarcodeOrQrCode() {
         open()
         compose.onNodeWithContentDescription("Member code of Dairy Queen").assertDoesNotExist()
