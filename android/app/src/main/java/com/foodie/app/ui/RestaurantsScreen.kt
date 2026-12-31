@@ -57,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
+import com.foodie.app.data.withCode
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.expressive.Badge
 import com.foodie.app.ui.expressive.ConnectedChoice
@@ -260,7 +261,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     if (memberCard != null && memberCard.member.isNotBlank()) {
         MemberCodeDialog(
             memberCard,
-            onQr = { on -> vm.change(memberCard.id) { copy(qr = on) } },
+            onType = { type -> vm.change(memberCard.id) { withCode(type) } },
             onPoints = { memberDialogId = null; pointsId = memberCard.id },
             onDismiss = { memberDialogId = null },
         )

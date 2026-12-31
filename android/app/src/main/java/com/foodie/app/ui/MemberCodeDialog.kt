@@ -4,8 +4,10 @@ import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,11 +15,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import com.foodie.app.data.Card
-import com.foodie.app.data.Code128
-import com.foodie.app.data.qrCode
+import com.foodie.app.data.CodeType
+import com.foodie.app.data.codeType
 import com.foodie.app.ui.expressive.ConnectedChoice
 import com.foodie.app.ui.theme.corner
 import kotlin.math.floor
@@ -44,14 +51,14 @@ import kotlin.math.round
 private const val QUIET_ZONE = 10
 
 /** The dialog's own white border does the rest. */
-private const val QR_QUIET_ZONE = 2
+private const val SQUARE_QUIET_ZONE = 2
 
 /**
  * The member number as a code to scan, black on white in every theme. While it is open the screen is as bright as it gets and
- * stays on. [onQr] changes between barcode and QR code, and [onPoints] goes on to the points.
+ * stays on. [onType] changes how the code is drawn, and [onPoints] goes on to the points.
  */
 @Composable
-fun MemberCodeDialog(card: Card, onQr: (Boolean) -> Unit, onPoints: () -> Unit, onDismiss: () -> Unit) {
+fun MemberCodeDialog(card: Card, onType: (CodeType) -> Unit, onPoints: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         BrightWindow()
         Column(
@@ -62,8 +69,8 @@ fun MemberCodeDialog(card: Card, onQr: (Boolean) -> Unit, onPoints: () -> Unit, 
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(card.name, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            ConnectedChoice(listOf("Barcode", "QR code"), if (card.qr) 1 else 0, Modifier.padding(top = 12.dp)) { onQr(it == 1) }
-            if (card.qr) QrCode(card.member) else Barcode(card.member)
+            TypeChoice(card.codeType, onType)
+            Code(card.codeType, card.member)
             Text(
                 card.member,
                 color = Color.Black,
@@ -100,46 +107,68 @@ private fun BrightWindow() {
     }
 }
 
+/** The type of the code: the two usual ones, and the others in a menu. */
 @Composable
-private fun Barcode(member: String) {
-    val modules = remember(member) { Code128.encode(member) } ?: return NoCode("This number can't be drawn as a barcode. Try the QR code.")
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-            .height(110.dp)
-            .semantics { contentDescription = "Barcode" },
-    ) {
-        val total = modules.sum() + QUIET_ZONE * 2
-        // Fractional module width so the code always fits; edges are rounded to whole pixels
-        // so bars stay crisp.
-        val unit = size.width / total
-        var pos = QUIET_ZONE
-        modules.forEachIndexed { i, w ->
-            val left = round(pos * unit)
-            val right = round((pos + w) * unit)
-            if (i % 2 == 0 && right > left) {
-                drawRect(Color.Black, Offset(left, 0f), Size(right - left, size.height))
-            }
-            pos += w
+private fun TypeChoice(type: CodeType, onType: (CodeType) -> Unit) {
+    val usual = listOf(CodeType.CODE_128, CodeType.QR)
+    var more by remember { mutableStateOf(false) }
+    Box(Modifier.padding(top = 12.dp)) {
+        ConnectedChoice(usual.map { it.label } + if (type in usual) "Other" else type.label, usual.indexOf(type).takeIf { it >= 0 } ?: usual.size) {
+            if (it < usual.size) onType(usual[it]) else more = true
+        }
+        DropdownMenu(more, onDismissRequest = { more = false }) {
+            for (other in CodeType.entries - usual.toSet()) DropdownMenuItem(text = { Text(other.label) }, onClick = { more = false; onType(other) })
         }
     }
 }
 
 @Composable
-private fun QrCode(member: String) {
-    val rows = remember(member) { qrCode(member) } ?: return NoCode("This is too long for a QR code.")
+private fun Code(type: CodeType, member: String) {
+    val rows = remember(type, member) { type.draw(member) } ?: return NoCode("This number does not fit ${type.label}. Try another type of code.")
+    if (type.flat) Bars(rows.first(), type.label) else Squares(rows, type.label)
+}
+
+@Composable
+private fun Bars(row: BooleanArray, label: String) {
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .height(110.dp)
+            .semantics { contentDescription = label },
+    ) {
+        // Fractional module width so the code always fits; edges are rounded to whole pixels
+        // so bars stay crisp.
+        val unit = size.width / (row.size + QUIET_ZONE * 2)
+        var start = 0
+        while (start < row.size) {
+            var end = start
+            while (end < row.size && row[end] == row[start]) end++
+            val left = round((QUIET_ZONE + start) * unit)
+            val right = round((QUIET_ZONE + end) * unit)
+            if (row[start] && right > left) drawRect(Color.Black, Offset(left, 0f), Size(right - left, size.height))
+            start = end
+        }
+    }
+}
+
+@Composable
+private fun Squares(rows: List<BooleanArray>, label: String) {
+    // A PDF417 code is much wider than high, the others are square.
+    val columns = rows.first().size
+    val wide = columns > rows.size
     Canvas(
         Modifier
             .padding(top = 16.dp)
-            .size(220.dp)
-            .semantics { contentDescription = "QR code" },
+            .then(if (wide) Modifier.fillMaxWidth().aspectRatio((columns + 2f * SQUARE_QUIET_ZONE) / (rows.size + 2 * SQUARE_QUIET_ZONE)) else Modifier.size(220.dp))
+            .semantics { contentDescription = label },
     ) {
         // Whole pixels, so that no seams show between the squares.
-        val side = floor(size.width / (rows.size + 2 * QR_QUIET_ZONE)).coerceAtLeast(1f)
-        val start = floor((size.width - side * rows.size) / 2)
+        val side = floor(size.width / (columns + 2 * SQUARE_QUIET_ZONE)).coerceAtLeast(1f)
+        val left = floor((size.width - side * columns) / 2)
+        val top = floor((size.height - side * rows.size) / 2)
         rows.forEachIndexed { y, row ->
-            row.forEachIndexed { x, dark -> if (dark) drawRect(Color.Black, Offset(start + x * side, start + y * side), Size(side, side)) }
+            row.forEachIndexed { x, dark -> if (dark) drawRect(Color.Black, Offset(left + x * side, top + y * side), Size(side, side)) }
         }
     }
 }

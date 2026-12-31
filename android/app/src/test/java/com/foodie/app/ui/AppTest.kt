@@ -1,16 +1,12 @@
 package com.foodie.app.ui
 
-import android.app.Application
 import android.Manifest
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
-import androidx.work.Configuration
-import androidx.work.WorkManager
-import com.foodie.app.reminders.ExpiryReminder
-import java.time.LocalDate
-import org.robolectric.Shadows.shadowOf
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,19 +22,26 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.foodie.app.data.AccentColor
+import com.foodie.app.data.CodeType
 import com.foodie.app.data.Corners
 import com.foodie.app.data.PaletteStyle
 import com.foodie.app.data.ThemeMode
 import com.foodie.app.data.UiPrefs
+import com.foodie.app.data.codeType
+import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.adaptive.Fold
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
@@ -51,6 +54,7 @@ class AppTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var model: FoodieViewModel
+    private var scanner = CardScanner { _, _, onFailed -> onFailed() }
 
     private fun newModel() = FoodieViewModel(compose.activity.application, SavedStateHandle())
 
@@ -58,7 +62,7 @@ class AppTest {
         model = newModel()
         if (filled) model.importJson(sampleBackup)
         model.changeLook { prefs }
-        compose.setContent { FoodieApp(model, fold) }
+        compose.setContent { CompositionLocalProvider(LocalCardScanner provides scanner) { FoodieApp(model, fold) } }
         compose.waitForIdle()
     }
 
@@ -202,6 +206,39 @@ class AppTest {
         go("Save")
         // As after the app was closed.
         assertEquals("1550" to true, newModel().cards.value.single { it.name == "Chipotle" }.let { it.points to it.qr })
+    }
+
+    @Test
+    fun aScannedCardKeepsItsNumberAndItsType() {
+        var works = false
+        scanner = CardScanner { _, onFound, onFailed -> if (works) onFound("4006381333931", CodeType.EAN_13) else onFailed() }
+        open()
+        compose.onNodeWithContentDescription("More for Dairy Queen").performScrollTo().performClick()
+        go("Edit")
+        compose.onNodeWithContentDescription("Scan the member card").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The scanner did not start", substring = true).assertExists()
+        works = true
+        compose.onNodeWithContentDescription("Scan the member card").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The scanner did not start", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("4006381333931").assertExists()
+        picture("light-scanned")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Member code of Dairy Queen").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("EAN-13").assertIsDisplayed()
+        picture("light-ean")
+        // The third choice opens the other types.
+        go("EAN-13")
+        go("PDF417")
+        compose.onNodeWithContentDescription("PDF417").assertIsDisplayed()
+        picture("light-pdf417")
+        assertEquals(CodeType.PDF_417, newModel().cards.value.single { it.name == "Dairy Queen" }.codeType)
+        go("PDF417")
+        go("UPC-E")
+        compose.onNodeWithText("This number does not fit UPC-E", substring = true).assertExists()
     }
 
     @Test
