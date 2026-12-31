@@ -22,10 +22,15 @@ fun encodeBackup(cards: List<Card>): String =
 /** Throws [IllegalArgumentException] when [json] is not a valid backup with a `cards` list. */
 fun decodeBackup(json: String): List<Card> =
     try {
-        ensureUniqueIds(prettyJson.decodeFromString(Backup.serializer(), json).cards)
+        repaired(prettyJson.decodeFromString(Backup.serializer(), json).cards)
     } catch (e: SerializationException) {
         throw IllegalArgumentException("Invalid backup: ${e.message}", e)
     }
+
+/** Websites that were a preset once and are gone, with where they are now. */
+private val moved = mapOf("https://app.starbucks.com" to "https://www.starbucks.com")
+
+private fun repaired(cards: List<Card>): List<Card> = ensureUniqueIds(cards).map { it.copy(url = moved[it.url] ?: it.url) }
 
 class CardStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("foodie", Context.MODE_PRIVATE)
@@ -34,7 +39,7 @@ class CardStore(context: Context) {
     fun load(): List<Card> {
         val raw = prefs.getString(KEY, null) ?: return emptyList()
         return try {
-            ensureUniqueIds(compactJson.decodeFromString(serializer, raw))
+            repaired(compactJson.decodeFromString(serializer, raw))
         } catch (e: SerializationException) {
             emptyList()
         }

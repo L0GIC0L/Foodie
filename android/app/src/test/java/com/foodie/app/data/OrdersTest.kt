@@ -42,4 +42,10 @@ class OrdersTest {
         assertEquals(listOf("new", "old"), decodeBackup(encodeBackup(listOf(card))).single().orders.map { it.what })
         assertEquals(emptyList<Order>(), decodeBackup("""{"cards":[{"name":"A","url":"u"}]}""").single().orders)
     }
+
+    @Test fun aPresetWhoseWebsiteMovedIsFollowed() {
+        fun url(saved: String) = decodeBackup("""{"cards":[{"name":"A","url":"$saved"}]}""").single().url
+        assertEquals("https://www.starbucks.com", url("https://app.starbucks.com"))
+        assertEquals("https://example.com", url("https://example.com"))
+    }
 }
