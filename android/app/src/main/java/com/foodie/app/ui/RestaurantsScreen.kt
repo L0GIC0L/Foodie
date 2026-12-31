@@ -58,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
 import com.foodie.app.data.withCode
+import com.foodie.app.data.spending
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.expressive.Badge
 import com.foodie.app.ui.expressive.ConnectedChoice
@@ -150,6 +151,8 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var ordersId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSpending by rememberSaveable { mutableStateOf(false) }
+    val months = remember(cards) { spending(cards) }
     var pointsId by rememberSaveable { mutableStateOf<String?>(null) }
     var memberDialogId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -180,6 +183,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                     selectedId = selectedId ?: currentKey,
                     onOpen = { open(it.id) },
                     onAdd = { showAdd = true },
+                    onSpending = if (months.isEmpty()) null else ({ showSpending = true }),
                     sort = sort,
                     onSort = vm::sortBy,
                     actions = CardActions(
@@ -269,6 +273,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
             onDismiss = { memberDialogId = null },
         )
     }
+    if (showSpending) SpendingSheet(months, onDismiss = { showSpending = false })
     cards.firstOrNull { it.id == ordersId }?.let { card ->
         OrdersSheet(card, LocalDate.now(), onChange = { vm.change(card.id, it) }, onDismiss = { ordersId = null })
     }

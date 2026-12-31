@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Loyalty
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restaurant
@@ -83,6 +84,8 @@ fun RestaurantList(
     onAdd: () -> Unit,
     actions: CardActions = CardActions(),
     modifier: Modifier = Modifier,
+    /** Null while no price was noted. */
+    onSpending: (() -> Unit)? = null,
     sort: CardSort = CardSort.NAME,
     onSort: (CardSort) -> Unit = {},
 ) {
@@ -93,6 +96,7 @@ fun RestaurantList(
     val behavior = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val title: @Composable () -> Unit = { Text("Foodie", fontWeight = FontWeight.Bold) }
     val bar: @Composable RowScope.() -> Unit = {
+        if (onSpending != null) IconButton(onClick = onSpending) { Icon(Icons.Rounded.Payments, contentDescription = "Spending") }
         if (cards.size > 1) SortMenu(sort, onSort)
         FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.Add, contentDescription = "Add restaurant") }
     }

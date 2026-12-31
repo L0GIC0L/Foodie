@@ -5,8 +5,8 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Next
 
-1. **Check the preset websites** by a script, so that dead links are found before you meet them.
-2. **Spending overview:** what all restaurants together cost each month, from the order log.
+1. **A coupon with a last day** for a restaurant, with the reminder that points have.
+2. **Backup reminder:** a note when the last backup is long ago and cards have changed since.
 
 ## Not planned
 
@@ -14,6 +14,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Done
 
+- 1.8: what all restaurants cost each month, and a script that finds dead preset websites.
 - 1.7: a log of your orders, and search and sort for the list.
 - 1.6: scan a member card, and more types of codes.
 - 1.5: member codes from the app's icon and from a home screen widget.

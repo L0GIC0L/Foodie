@@ -1,0 +1,1 @@
+- Spending: what all your restaurants cost each month, and where. It is above the list once you have noted an order with a price.

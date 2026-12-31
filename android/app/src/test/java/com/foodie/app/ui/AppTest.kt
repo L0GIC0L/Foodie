@@ -30,7 +30,9 @@ import com.foodie.app.data.AccentColor
 import com.foodie.app.data.CardSort
 import com.foodie.app.data.CodeType
 import com.foodie.app.data.Corners
+import com.foodie.app.data.Order
 import com.foodie.app.data.PRESETS
+import com.foodie.app.data.withOrder
 import com.foodie.app.data.PaletteStyle
 import com.foodie.app.data.ThemeMode
 import com.foodie.app.data.UiPrefs
@@ -279,6 +281,26 @@ class AppTest {
         compose.onAllNodesWithContentDescription("Remove Soup and bread").onFirst().performClick()
         compose.waitForIdle()
         assertEquals(1, model.cards.value.single { it.name == "Panera Bread" }.orders.size)
+    }
+
+    @Test
+    fun spendingShowsEachMonth() {
+        open()
+        compose.onNodeWithContentDescription("Spending").assertDoesNotExist()
+        val prices = mapOf("Panera Bread" to listOf(1250L, 980L, 1435L), "Starbucks" to listOf(645L, 645L), "Wendy's" to listOf(890L))
+        val now = LocalDate.now().withDayOfMonth(1)
+        compose.runOnUiThread {
+            for (card in model.cards.value) prices[card.name]?.forEachIndexed { i, cents -> model.change(card.id) { withOrder(Order(now.minusMonths(i.toLong()).toString(), "x", cents)) } }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Spending").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("$27.85").assertExists()
+        compose.onNodeWithText("Wendy's · $8.90").assertExists()
+        compose.onNodeWithText("$16.25").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Panera Bread · $9.80").assertExists()
+        picture("light-spending")
     }
 
     @Test

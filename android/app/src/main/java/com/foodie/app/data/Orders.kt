@@ -20,6 +20,21 @@ fun spent(orders: List<Order>): Long = orders.sumOf { it.cents ?: 0 }
 
 fun inMonth(orders: List<Order>, today: LocalDate): List<Order> = orders.filter { it.day.startsWith(YearMonth.from(today).toString()) }
 
+/** What was paid in [month], and at which restaurants, the most expensive first. */
+data class MonthSpending(val month: YearMonth, val cents: Long, val places: List<Pair<String, Long>>)
+
+/** Every month with a price in it, the latest first. */
+fun spending(cards: List<Card>): List<MonthSpending> =
+    cards.flatMap { card -> card.orders.mapNotNull { o -> o.cents?.let { cents -> monthOf(o.day)?.let { Triple(it, card.name, cents) } } } }
+        .groupBy { it.first }
+        .map { (month, paid) ->
+            val places = paid.groupBy({ it.second }, { it.third }).map { (name, cents) -> name to cents.sum() }.sortedByDescending { it.second }
+            MonthSpending(month, places.sumOf { it.second }, places)
+        }
+        .sortedByDescending { it.month }
+
+private fun monthOf(day: String): YearMonth? = runCatching { YearMonth.from(LocalDate.parse(day)) }.getOrNull()
+
 /** The latest first. */
 fun Card.withOrder(order: Order): Card = copy(orders = (listOf(order) + orders).sortedByDescending { it.day })
 
