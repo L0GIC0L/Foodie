@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ClipboardManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,6 +38,7 @@ import com.foodie.app.data.PaletteStyle
 import com.foodie.app.data.ThemeMode
 import com.foodie.app.data.UiPrefs
 import com.foodie.app.data.codeType
+import com.foodie.app.data.Coupon
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.adaptive.Fold
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -176,6 +178,42 @@ class AppTest {
         compose.onNodeWithText("Save").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("", model.cards.value.first { it.id == card.id }.expires)
+        assertEquals(0, WorkManager.getInstance(app).getWorkInfosForUniqueWork("expiry").get().count { !it.state.isFinished })
+    }
+
+    @Test
+    fun aCouponIsAddedRemindedOfAndUsed() {
+        val app = compose.activity.application
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        open()
+        val today = LocalDate.now()
+        val id = model.cards.value.first { it.name == "Wendy's" }.id
+        fun coupons() = model.cards.value.first { it.id == id }.coupons
+        compose.runOnUiThread { model.change(id) { copy(coupons = listOf(Coupon("Free fries", "FRY5", today.plusDays(1).toString()))) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Free fries: ends tomorrow").assertExists()
+        picture("light-coupon-list")
+        ExpiryReminder.remind(app, today)
+        val shown = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single()
+        assertEquals("Wendy's", shown.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Free fries: ends tomorrow", shown.extras.getString(Notification.EXTRA_TEXT))
+
+        compose.onNodeWithContentDescription("More for Wendy's").performScrollTo().performClick()
+        go("Coupons")
+        compose.onNodeWithText("What you get").performScrollTo().performTextInput("Free drink with a burger")
+        compose.onNodeWithText("Add coupon").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("Free fries", "Free drink with a burger"), coupons().map { it.what })
+        picture("light-coupons")
+        compose.onNodeWithContentDescription("Copy the code of Free fries").performClick()
+        compose.waitForIdle()
+        assertEquals("FRY5", app.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
+        compose.onNodeWithContentDescription("Used Free fries").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("Free drink with a burger"), coupons().map { it.what })
+        // In the sheet and, behind it, in the list.
+        compose.onAllNodesWithText("Free drink with a burger").assertCountEquals(2)
         assertEquals(0, WorkManager.getInstance(app).getWorkInfosForUniqueWork("expiry").get().count { !it.state.isFinished })
     }
 

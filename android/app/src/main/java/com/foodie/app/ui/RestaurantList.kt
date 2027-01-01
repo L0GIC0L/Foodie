@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Loyalty
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Payments
@@ -65,7 +66,12 @@ import androidx.compose.ui.unit.dp
 import com.foodie.app.data.Card
 import com.foodie.app.data.CardSort
 import com.foodie.app.data.arranged
+import com.foodie.app.data.couponText
 import com.foodie.app.data.expiryText
+import com.foodie.app.data.inOrder
+import com.foodie.app.data.isOver
+import com.foodie.app.data.isSoon
+import com.foodie.app.data.lastDay
 import com.foodie.app.data.runsOutSoon
 import com.foodie.app.ui.components.roomForLargeTitle
 import com.foodie.app.ui.expressive.Badge
@@ -159,6 +165,7 @@ class CardActions(
     val favorite: (Card) -> Unit = {},
     val points: (Card) -> Unit = {},
     val orders: (Card) -> Unit = {},
+    val coupons: (Card) -> Unit = {},
     val edit: (Card) -> Unit = {},
 )
 
@@ -199,6 +206,15 @@ private fun RestaurantCard(card: Card, index: Int, count: Int, selected: Boolean
                     val soon = runsOutSoon(card, today)
                     Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = if (soon) FontWeight.Bold else null, color = if (soon) scheme.error else quiet)
                 }
+                val coupons = card.coupons.filterNot { it.isOver(today) }.inOrder(today)
+                coupons.firstOrNull()?.let {
+                    val soon = isSoon(it.lastDay, today)
+                    val more = if (coupons.size > 1) " · ${coupons.size - 1} more" else ""
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.LocalOffer, contentDescription = "Coupon", tint = if (soon) scheme.error else scheme.primary, modifier = Modifier.size(16.dp))
+                        Text(couponText(it, today) + more, style = MaterialTheme.typography.bodyMedium, fontWeight = if (soon) FontWeight.Bold else null, color = if (soon) scheme.error else quiet)
+                    }
+                }
                 if (hasGoal) {
                     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
                     val progress by animateFloatAsState(progressFraction(card.points, card.goal), spec, label = "points")
@@ -221,6 +237,7 @@ private fun CardMenu(card: Card, actions: CardActions) = Box {
         fun pick(action: (Card) -> Unit): () -> Unit = { open = false; action(card) }
         DropdownMenuItem({ Text(if (card.favorite) "Remove from favorites" else "Add to favorites") }, pick(actions.favorite), leadingIcon = { Icon(if (card.favorite) Icons.Rounded.StarBorder else Icons.Rounded.Star, contentDescription = null) })
         DropdownMenuItem({ Text("Update points") }, pick(actions.points), leadingIcon = { Icon(Icons.Rounded.Loyalty, contentDescription = null) })
+        DropdownMenuItem({ Text("Coupons") }, pick(actions.coupons), leadingIcon = { Icon(Icons.Rounded.LocalOffer, contentDescription = null) })
         DropdownMenuItem({ Text("Orders") }, pick(actions.orders), leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null) })
         DropdownMenuItem({ Text("Edit") }, pick(actions.edit), leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) })
     }

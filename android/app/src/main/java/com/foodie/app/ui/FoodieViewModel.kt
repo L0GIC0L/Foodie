@@ -14,6 +14,7 @@ import com.foodie.app.data.Preset
 import com.foodie.app.data.UiPrefs
 import com.foodie.app.data.decodeBackup
 import com.foodie.app.data.encodeBackup
+import com.foodie.app.data.hasLastDay
 import com.foodie.app.data.ensureUniqueIds
 import com.foodie.app.data.inOrder
 import com.foodie.app.data.randomCardId
@@ -55,7 +56,7 @@ class FoodieViewModel(
 
     init {
         // After a move to another phone the cards are there, but nothing looks after them yet.
-        if (_cards.value.any { it.expires.isNotBlank() }) ExpiryReminder.set(app, _cards.value)
+        if (_cards.value.any { it.hasLastDay }) ExpiryReminder.set(app, _cards.value)
         publishCodes()
     }
 
@@ -111,10 +112,10 @@ class FoodieViewModel(
 
     private fun update(transform: (List<Card>) -> List<Card>) {
         val next = inOrder(transform(_cards.value))
-        val watched = _cards.value.any { it.expires.isNotBlank() }
+        val watched = _cards.value.any { it.hasLastDay }
         store.save(next)
         _cards.value = next
-        if (next.any { it.expires.isNotBlank() } != watched) ExpiryReminder.set(getApplication(), next)
+        if (next.any { it.hasLastDay } != watched) ExpiryReminder.set(getApplication(), next)
         publishCodes()
     }
 

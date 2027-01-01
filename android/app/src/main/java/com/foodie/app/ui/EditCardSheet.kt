@@ -107,7 +107,7 @@ fun EditCardSheet(
                     Field(points, { points = it.filter(Char::isDigit) }, "Points", KeyboardType.Number, Modifier.weight(1f))
                     Field(goal, { goal = it.filter(Char::isDigit) }, "Next reward at", KeyboardType.Number, Modifier.weight(1f))
                 }
-                LastDay(expires) { expires = it }
+                LastDay(expires, "Points run out", "Points do not run out") { expires = it }
                 Field(notes, { notes = it }, "Notes", singleLine = false)
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -182,18 +182,18 @@ private fun MemberNumber(number: String, onChange: (String) -> Unit, onScanned: 
     if (failed) Text("The scanner did not start or found nothing. Try again, or type the number.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
-/** The day the points run out, picked from a calendar. */
+/** The day something ends, picked from a calendar. The button says [what] and the day, and [never] takes the day away. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LastDay(expires: String, onChange: (String) -> Unit) {
+internal fun LastDay(expires: String, what: String, never: String, onChange: (String) -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val day = remember(expires) { runCatching { LocalDate.parse(expires) }.getOrNull() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { picking = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(if (day == null) "Points run out on…" else "Points run out ${day.asText()}", modifier = Modifier.padding(start = 8.dp))
+            Text(if (day == null) "$what on…" else "$what ${day.asText()}", modifier = Modifier.padding(start = 8.dp))
         }
-        if (day != null) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, contentDescription = "Points do not run out") }
+        if (day != null) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, contentDescription = never) }
     }
     if (day != null) Text("You get a reminder a week before and the day before.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (picking) {

@@ -21,7 +21,8 @@ import com.foodie.app.MainActivity
 import com.foodie.app.R
 import com.foodie.app.data.Card
 import com.foodie.app.data.CardStore
-import com.foodie.app.data.expiryText
+import com.foodie.app.data.hasLastDay
+import com.foodie.app.data.marksOf
 import com.foodie.app.data.remindersFor
 import java.time.Duration
 import java.time.LocalDate
@@ -29,7 +30,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
-/** Looks once a day for points that are about to run out. */
+/** Looks once a day for points and coupons that are about to run out. */
 class ExpiryReminder(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         remind(applicationContext, LocalDate.now())
@@ -46,7 +47,7 @@ class ExpiryReminder(context: Context, params: WorkerParameters) : Worker(contex
         /** Starts the daily look if one of [cards] has a last day, or ends it. */
         fun set(context: Context, cards: List<Card>) {
             val work = WorkManager.getInstance(context)
-            if (cards.none { it.expires.isNotBlank() }) {
+            if (cards.none { it.hasLastDay }) {
                 work.cancelUniqueWork(NAME)
                 return
             }
@@ -68,21 +69,21 @@ class ExpiryReminder(context: Context, params: WorkerParameters) : Worker(contex
             val cards = CardStore(context).load()
             val due = remindersFor(cards, today, told)
             if (due.isEmpty()) return
-            // Marks of cards that are gone, or that have another day now, are dropped.
-            val live = cards.map { "${it.id}|${it.expires}|" }
+            // Marks of what is gone, or has another day now, are dropped.
+            val live = cards.flatMap(::marksOf)
             prefs.edit { putStringSet(TOLD, (told + due.map { it.mark }).filter { mark -> live.any(mark::startsWith) }.toSet()) }
 
             phone.createNotificationChannel(
                 NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Points that run out").setDescription("A week before and the day before").build(),
+                    .setName("Points and coupons that run out").setDescription("A week before and the day before").build(),
             )
-            val lines = due.map { "${it.card.name}: ${expiryText(it.card, today)?.replaceFirstChar(Char::lowercase)}" }
-            val one = due.singleOrNull()?.card
+            val lines = due.map { "${it.card.name}: ${it.text}" }
+            val one = due.singleOrNull()
             val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_redeem)
-                .setContentTitle(one?.name ?: "Points are running out")
-                .setContentText(if (one != null) expiryText(one, today) else lines.joinToString(", "))
+                .setContentTitle(one?.card?.name ?: "Running out soon")
+                .setContentText(one?.text ?: lines.joinToString(", "))
                 .apply { if (one == null) setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) }) }
                 .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 .setAutoCancel(true)

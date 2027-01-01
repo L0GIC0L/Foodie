@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -58,6 +59,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
 import com.foodie.app.data.withCode
+import com.foodie.app.data.isOver
 import com.foodie.app.data.spending
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.expressive.Badge
@@ -150,6 +152,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var couponsId by rememberSaveable { mutableStateOf<String?>(null) }
     var ordersId by rememberSaveable { mutableStateOf<String?>(null) }
     var showSpending by rememberSaveable { mutableStateOf(false) }
     val months = remember(cards) { spending(cards) }
@@ -191,6 +194,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                         favorite = { c -> vm.change(c.id) { copy(favorite = !favorite) } },
                         points = { pointsId = it.id },
                         orders = { ordersId = it.id },
+                        coupons = { couponsId = it.id },
                         edit = { editingId = it.id },
                     ),
                 )
@@ -214,6 +218,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                         onBack = { scope.launch { navigator.navigateBack() } },
                         onEdit = { editingId = card.id },
                         onMemberCode = { memberDialogId = card.id },
+                        onCoupons = { couponsId = card.id },
                     )
                 }
             }
@@ -274,6 +279,14 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
         )
     }
     if (showSpending) SpendingSheet(months, onDismiss = { showSpending = false })
+    cards.firstOrNull { it.id == couponsId }?.let { card ->
+        CouponsSheet(
+            card, LocalDate.now(),
+            onAdd = { coupon -> vm.change(card.id) { copy(coupons = coupons + coupon) }; askToRemind(coupon.expires) },
+            onRemove = { coupon -> vm.change(card.id) { copy(coupons = coupons - coupon) } },
+            onDismiss = { couponsId = null },
+        )
+    }
     cards.firstOrNull { it.id == ordersId }?.let { card ->
         OrdersSheet(card, LocalDate.now(), onChange = { vm.change(card.id, it) }, onDismiss = { ordersId = null })
     }
@@ -292,6 +305,7 @@ private fun RestaurantDetail(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMemberCode: () -> Unit,
+    onCoupons: () -> Unit,
 ) {
     DisposableEffect(card.id) {
         host.setVisible(card.id)
@@ -317,6 +331,7 @@ private fun RestaurantDetail(
                         IconButton(onClick = { state.webView.reload() }) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Reload")
                         }
+                        if (card.coupons.any { !it.isOver(LocalDate.now()) }) IconButton(onClick = onCoupons) { Icon(Icons.Rounded.LocalOffer, contentDescription = "Coupons") }
                         IconButton(onClick = onMemberCode, enabled = card.member.isNotBlank()) {
                             Icon(Icons.Filled.QrCode2, contentDescription = "Member code")
                         }
