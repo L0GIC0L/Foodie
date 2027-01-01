@@ -25,7 +25,8 @@ code opens straight from the list, as a barcode, a QR code or another type the c
 first, and points can be updated as earned, spent or counted. "Orders" in a restaurant's menu keeps what you ordered and what it cost.
 "Spending" above the list adds that up by month and restaurant.
 The list can be sorted by name, closest reward or last order, and searched once it is long. Points can have a last day, and the
-phone reminds you a week and a day before. Hold the app's icon, or use the
+phone reminds you a week and a day before. "Coupons" keeps what a
+restaurant gives you, with its code and its last day, and reminds you in the same way. Hold the app's icon, or use the
 widget, to get to a member code at once. What is planned next is in [ROADMAP.md](ROADMAP.md).
 
 Settings can be searched, and change how the app looks:
