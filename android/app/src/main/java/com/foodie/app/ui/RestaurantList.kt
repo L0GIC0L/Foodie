@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
@@ -48,6 +49,7 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -79,6 +81,7 @@ import com.foodie.app.ui.expressive.ShapeBadge
 import com.foodie.app.ui.expressive.arriving
 import com.foodie.app.ui.expressive.pressedStackShape
 import com.foodie.app.ui.theme.FoodieTheme
+import com.foodie.app.ui.theme.corner
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -94,6 +97,8 @@ fun RestaurantList(
     onSpending: (() -> Unit)? = null,
     sort: CardSort = CardSort.NAME,
     onSort: (CardSort) -> Unit = {},
+    /** Shown above the restaurants. */
+    note: (@Composable () -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val long = cards.size >= LONG
@@ -134,11 +139,31 @@ fun RestaurantList(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                if (note != null) item(key = "note") { Box(Modifier.animateItem().padding(bottom = 10.dp)) { note() } }
                 if (long) item(key = "search") { SearchField(query, Modifier.padding(bottom = 10.dp)) { query = it } }
                 if (shown.isEmpty()) item(key = "none") { Text("Nothing found for “$query”.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
                 itemsIndexed(shown, key = { _, card -> card.id }) { i, card ->
                     RestaurantCard(card, i, shown.size, selected = card.id == selectedId, actions, Modifier.animateItem().arriving(i)) { onOpen(card) }
                 }
+            }
+        }
+    }
+}
+
+/** Says [text] about the backup, with a way to make one now or to be left alone for a while. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun BackupNote(text: String, onSave: () -> Unit, onLater: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = corner(24.dp), color = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Save, contentDescription = null)
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onLater, shapes = ButtonDefaults.shapes()) { Text("Later") }
+                Button(onClick = onSave, shapes = ButtonDefaults.shapes()) { Text("Back up") }
             }
         }
     }

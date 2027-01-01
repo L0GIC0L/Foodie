@@ -26,7 +26,8 @@ first, and points can be updated as earned, spent or counted. "Orders" in a rest
 "Spending" above the list adds that up by month and restaurant.
 The list can be sorted by name, closest reward or last order, and searched once it is long. Points can have a last day, and the
 phone reminds you a week and a day before. "Coupons" keeps what a
-restaurant gives you, with its code and its last day, and reminds you in the same way. Hold the app's icon, or use the
+restaurant gives you, with its code and its last day, and reminds you in the same way.
+Once your last backup is a month old and something has changed, a note above the list offers a new one. Hold the app's icon, or use the
 widget, to get to a member code at once. What is planned next is in [ROADMAP.md](ROADMAP.md).
 
 Settings can be searched, and change how the app looks:

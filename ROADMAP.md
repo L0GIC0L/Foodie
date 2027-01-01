@@ -5,7 +5,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Next
 
-1. **Backup reminder:** a note when the last backup is long ago and cards have changed since.
+Nothing is left on the list. Ideas are welcome.
 
 ## Not planned
 
@@ -13,6 +13,7 @@ Cards and logins stay on the phone. There is no account and no server.
 
 ## Done
 
+- 1.10: a note when the restaurants have changed and the last backup is a month old.
 - 1.9: coupons with a code and a last day, with reminders before it.
 - 1.8: what all restaurants cost each month, and a script that finds dead preset websites.
 - 1.7: a log of your orders, and search and sort for the list.

@@ -39,6 +39,7 @@ import com.foodie.app.data.ThemeMode
 import com.foodie.app.data.UiPrefs
 import com.foodie.app.data.codeType
 import com.foodie.app.data.Coupon
+import com.foodie.app.data.asText
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.ui.adaptive.Fold
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -215,6 +216,26 @@ class AppTest {
         // In the sheet and, behind it, in the list.
         compose.onAllNodesWithText("Free drink with a burger").assertCountEquals(2)
         assertEquals(0, WorkManager.getInstance(app).getWorkInfosForUniqueWork("expiry").get().count { !it.state.isFinished })
+    }
+
+    @Test
+    fun anOldBackupIsNotedOnceSomethingHasChanged() {
+        open()
+        val note = "Your last backup was 42 days ago, and your restaurants have changed since."
+        val day = LocalDate.now().minusDays(42)
+        compose.runOnUiThread { model.backedUp(model.cards.value, day) }
+        compose.waitForIdle()
+        compose.onNodeWithText(note).assertDoesNotExist()
+        compose.runOnUiThread { model.change(model.cards.value.first().id) { copy(points = "1300") } }
+        compose.waitForIdle()
+        compose.onNodeWithText(note).assertIsDisplayed()
+        picture("light-backup-note")
+        assertEquals(model.backupLog.value, newModel().backupLog.value)
+        go("Later")
+        compose.onNodeWithText(note).assertDoesNotExist()
+        go("Settings")
+        go("Backup and logins")
+        compose.onNodeWithText("Last backup: ${day.asText()}.", substring = true).assertIsDisplayed()
     }
 
     @Test

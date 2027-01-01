@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.foodie.app.data.Card
+import com.foodie.app.data.asText
 import com.foodie.app.data.decodeBackup
 import com.foodie.app.ui.settings.SettingPage
 import com.foodie.app.ui.settings.settingGroup
@@ -33,7 +34,28 @@ import kotlinx.coroutines.withContext
 
 private class PendingRestore(val json: String, val incoming: Int)
 
-internal class BackupActions(val save: () -> Unit, val restore: () -> Unit, val signOut: () -> Unit)
+/** [last] is the day of the last backup, or null before the first. */
+internal class BackupActions(val last: LocalDate?, val save: () -> Unit, val restore: () -> Unit, val signOut: () -> Unit)
+
+/** Asks where to put a backup and writes it there. How it went is told to [say]. */
+@Composable
+internal fun rememberSaveBackup(vm: FoodieViewModel, say: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val cards = vm.cards.value
+        val json = vm.exportJson()
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) } }.isSuccess
+            }
+            if (ok) vm.backedUp(cards)
+            say(if (ok) "Backup saved" else "Couldn't save the backup")
+        }
+    }
+    return { launcher.launch("foodie-backup-${LocalDate.now()}.json") }
+}
 
 /** Backing up, restoring and signing out, with the dialogs that ask first. What happened is told in [snackbar]. */
 @Composable
@@ -46,20 +68,7 @@ internal fun rememberBackup(vm: FoodieViewModel, host: WebViewHost, snackbar: Sn
 
     fun say(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
-    val createLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val json = vm.exportJson()
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
-                }.isSuccess
-            }
-            say(if (ok) "Backup saved" else "Couldn't save the backup")
-        }
-    }
+    val save = rememberSaveBackup(vm) { say(it) }
 
     val openLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -123,7 +132,8 @@ internal fun rememberBackup(vm: FoodieViewModel, host: WebViewHost, snackbar: Sn
     }
 
     return BackupActions(
-        save = { createLauncher.launch("foodie-backup-${LocalDate.now()}.json") },
+        save = save,
+        last = vm.backupLog.collectAsState().value.let { if (it.content == null) null else it.day },
         restore = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
         signOut = { confirmSignOut = true },
     )
@@ -134,7 +144,7 @@ internal fun backupPage(backup: BackupActions) = SettingPage(
     "backup", "Backup and logins", "Your restaurants in a file, and signing out", Icons.Rounded.Restaurant, 68f,
     groups = listOf(
         settingGroup("Backup") {
-            action("Back up to file", "Your restaurants are only on this phone. A file keeps a copy, or moves them to another phone.", Icons.Rounded.Save, backup.save)
+            action("Back up to file", "Your restaurants are only on this phone. A file keeps a copy, or moves them to another phone." + (backup.last?.let { " Last backup: ${it.asText()}." } ?: ""), Icons.Rounded.Save, backup.save)
             action("Restore from file", "Replaces the restaurants on this phone with those from a backup", Icons.Rounded.Restore, backup.restore)
         },
         settingGroup("Logins") {
