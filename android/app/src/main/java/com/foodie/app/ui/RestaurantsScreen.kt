@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
+import android.widget.Toast
 import android.webkit.WebChromeClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.foodie.app.data.Card
 import com.foodie.app.data.withCode
+import com.foodie.app.data.backupText
 import com.foodie.app.data.isOver
 import com.foodie.app.data.spending
 import com.foodie.app.reminders.ExpiryReminder
@@ -176,6 +178,10 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
         scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
     }
 
+    val log by vm.backupLog.collectAsState()
+    val today = LocalDate.now()
+    val saveBackup = rememberSaveBackup(vm) { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+
     NavigableListDetailPaneScaffold(
         modifier = modifier,
         navigator = navigator,
@@ -188,6 +194,7 @@ fun RestaurantsScreen(vm: FoodieViewModel, host: WebViewHost, modifier: Modifier
                     onAdd = { showAdd = true },
                     onSpending = if (months.isEmpty()) null else ({ showSpending = true }),
                     sort = sort,
+                    note = if (log.isDue(cards, today)) ({ BackupNote(backupText(log, today), onSave = saveBackup, onLater = vm::backUpLater) }) else null,
                     onSort = vm::sortBy,
                     actions = CardActions(
                         code = { memberDialogId = it.id },

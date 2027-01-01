@@ -1,0 +1,2 @@
+- A note above the list offers a backup once the last one is a month old and your restaurants have changed since.
+- Settings shows the day of your last backup.

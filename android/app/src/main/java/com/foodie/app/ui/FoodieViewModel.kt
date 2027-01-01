@@ -12,6 +12,8 @@ import com.foodie.app.data.CardStore
 import com.foodie.app.data.LookStore
 import com.foodie.app.data.Preset
 import com.foodie.app.data.UiPrefs
+import com.foodie.app.data.BackupLog
+import com.foodie.app.data.BackupLogStore
 import com.foodie.app.data.decodeBackup
 import com.foodie.app.data.encodeBackup
 import com.foodie.app.data.hasLastDay
@@ -20,6 +22,7 @@ import com.foodie.app.data.inOrder
 import com.foodie.app.data.randomCardId
 import com.foodie.app.reminders.ExpiryReminder
 import com.foodie.app.widget.Codes
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,12 +104,29 @@ class FoodieViewModel(
         if (selectedId.value == id) select(null)
     }
 
+    private val logStore = BackupLogStore(app.getSharedPreferences("backup", Context.MODE_PRIVATE))
+    private val _backupLog = MutableStateFlow(logStore.load(LocalDate.now()))
+
+    /** The last backup, as far as this phone knows. */
+    val backupLog: StateFlow<BackupLog> = _backupLog.asStateFlow()
+
+    private fun note(log: BackupLog) {
+        _backupLog.value = log
+        logStore.save(log)
+    }
+
+    /** Notes that [cards] are in a file since [day]. */
+    fun backedUp(cards: List<Card>, day: LocalDate = LocalDate.now()) = note(BackupLog(day, BackupLog.contentOf(cards)))
+
+    fun backUpLater() = note(_backupLog.value.later(LocalDate.now()))
+
     fun exportJson(): String = encodeBackup(_cards.value)
 
     /** Replaces all cards. Throws [IllegalArgumentException] on invalid input. */
     fun importJson(json: String) {
         val imported = ensureUniqueIds(decodeBackup(json))
         update { imported }
+        backedUp(imported)
         if (selectedId.value != null && imported.none { it.id == selectedId.value }) select(null)
     }
 
